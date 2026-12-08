@@ -14,6 +14,8 @@ public interface AccountRepository extends JpaRepository<AccountEntity, Long> {
 
   Optional<AccountEntity> findByUserId(Long userId);
 
+  Optional<AccountEntity> findByAlias(String alias);
+
   @Query("select a.ownerSub from AccountEntity a where a.id = :id")
   Optional<String> findOwnerSubById(@Param("id") Long id);
 

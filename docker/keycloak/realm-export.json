@@ -53,6 +53,18 @@
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "redirectUris": []
+    },
+    {
+      "clientId": "${MOSTRADOR_CLIENT_ID}",
+      "name": "Mostrador (comercio)",
+      "description": "Tienda que cobra con la billetera. Solo client credentials.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${MOSTRADOR_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": []
     }
   ]
 }
