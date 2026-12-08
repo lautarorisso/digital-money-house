@@ -87,6 +87,13 @@ public class AccountController {
     return accountService.createAccount(jwt.getClaimAsString("azp"), userId, ownerSub);
   }
 
+  @Operation(summary = "Consultar la cuenta propia", description = "La cuenta del usuario del token, sin conocer su id")
+  @ApiResponse(responseCode = "200", description = "Detalle de la cuenta")
+  @GetMapping("/me")
+  public AccountDetailResponse me(@AuthenticationPrincipal Jwt jwt) {
+    return accountService.getOwnAccount(jwt.getSubject());
+  }
+
   @Operation(summary = "Consultar una cuenta")
   @ApiResponse(responseCode = "200", description = "Detalle de la cuenta")
   @GetMapping("/{id}")

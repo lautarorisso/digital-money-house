@@ -1,0 +1,990 @@
+/* Digital Money House. One idea carries the page: the balance, set large like the figure on a passbook,
+   and a ledger that shows the balance after every movement. Everything else stays quiet. */
+
+:root {
+  --display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --paper: #f3f1f6;
+  --surface: #ffffff;
+  --ink: #241b35;
+  --ink-soft: #6b6280;
+  --line: #ddd8e6;
+  --panel: #241b35;
+  --panel-ink: #f3f1f6;
+  --panel-soft: #b9b0c9;
+  --accent: #0f6e78;
+  --accent-ink: #ffffff;
+  --accent-on-panel: #5cc3cc;
+  --credit: #1c7a4b;
+  --danger: #b3261e;
+  --focus: #0f6e78;
+
+  --t-xs: 0.8125rem;
+  --t-sm: 0.875rem;
+  --t-md: 1rem;
+  --t-lg: 1.2rem;
+  --t-xl: 1.44rem;
+  --t-2xl: 2.074rem;
+  --t-amount: clamp(2.4rem, 1.6rem + 3vw, 3.6rem);
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --gap: 1.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #17121f;
+    --surface: #211a2c;
+    --ink: #ede8f5;
+    --ink-soft: #a79db8;
+    --line: #352c44;
+    --panel: #2d2340;
+    --panel-ink: #f3f1f6;
+    --panel-soft: #b9b0c9;
+    --accent: #5cc3cc;
+    --accent-ink: #10232a;
+    --accent-on-panel: #7fd6dd;
+    --credit: #5bc68e;
+    --danger: #ff8a80;
+    --focus: #7fd6dd;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--t-md) / 1.55 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.18em;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  background: var(--surface);
+  padding: 0.5rem 0.75rem;
+}
+
+/* Header and tabs ---------------------------------------------------------- */
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.1rem var(--gap) 0.6rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--t-lg);
+  letter-spacing: -0.01em;
+}
+
+.brand svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.brand .door {
+  stroke: var(--accent);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+  min-width: 0;
+}
+
+.who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 var(--gap);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs a {
+  flex: none;
+  padding: 0.7rem 0.75rem;
+  color: var(--ink-soft);
+  text-decoration: none;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+}
+
+.tabs a[aria-current='page'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--gap);
+}
+
+main:focus {
+  outline: none;
+}
+
+/* Buttons and forms -------------------------------------------------------- */
+
+.button,
+button.primary,
+button.secondary,
+button.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: var(--t-sm);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.primary:hover {
+  filter: brightness(1.08);
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.secondary:hover {
+  border-color: var(--ink-soft);
+}
+
+.quiet {
+  background: none;
+  border: 0;
+  padding: 0.35rem 0.25rem;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.quiet.danger {
+  color: var(--danger);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form.narrow {
+  max-width: 28rem;
+}
+
+.form .secondary {
+  justify-self: start;
+}
+
+#alias-form {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.form h3 {
+  font-size: var(--t-lg);
+}
+
+.form label,
+.filters label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
+.form small {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+input,
+select {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--t-md);
+  width: 100%;
+  min-width: 0;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--focus);
+}
+
+input[type='radio'] {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.choice {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.choice legend {
+  font-size: var(--t-sm);
+  font-weight: 500;
+  margin-bottom: 0.35rem;
+}
+
+.choice > label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.choice > label:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.choice.inline {
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+}
+
+.hint {
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  margin: 0 0 1rem;
+  max-width: 60ch;
+}
+
+.empty {
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  padding: 1rem 0;
+  list-style: none;
+}
+
+/* Signed out --------------------------------------------------------------- */
+
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: start;
+  padding-top: clamp(1rem, 5vw, 3.5rem);
+}
+
+.welcome h1 {
+  font-size: clamp(2.2rem, 1.4rem + 3.4vw, 3.9rem);
+  letter-spacing: -0.025em;
+  max-width: 12ch;
+}
+
+.welcome-copy p {
+  font-size: var(--t-lg);
+  color: var(--ink-soft);
+  max-width: 38ch;
+  margin: 1.25rem 0 0;
+}
+
+.welcome-copy .pay-pending {
+  color: var(--ink);
+  font-size: var(--t-md);
+  font-weight: 600;
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--accent);
+}
+
+.auth {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--line);
+}
+
+.auth-switch button {
+  background: none;
+  border: 0;
+  padding: 0.6rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+
+.auth-switch button[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.demo {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--line);
+}
+
+.demo p {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--t-sm);
+}
+
+.demo .secondary {
+  border-color: var(--ink-soft);
+}
+
+.demo small {
+  color: var(--ink-soft);
+}
+
+/* Signed in: balance and content ------------------------------------------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+  gap: var(--gap) clamp(1.5rem, 4vw, 3rem);
+  align-items: start;
+}
+
+.balance {
+  position: sticky;
+  top: 1rem;
+  background: var(--panel);
+  color: var(--panel-ink);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.balance-label {
+  margin: 0;
+  color: var(--panel-soft);
+  font-size: var(--t-sm);
+}
+
+.amount {
+  margin: -0.75rem 0 0;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--t-amount);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.amount .currency {
+  font-size: 0.45em;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-right: 0.15em;
+  vertical-align: 0.6em;
+  color: var(--panel-soft);
+}
+
+.amount .cents {
+  font-size: 0.45em;
+  letter-spacing: 0;
+  vertical-align: 0.6em;
+  margin-left: 0.05em;
+}
+
+.ids {
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+  font-size: var(--t-sm);
+}
+
+.ids dt {
+  color: var(--panel-soft);
+  font-size: var(--t-xs);
+}
+
+.ids dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  flex: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent-on-panel);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.balance-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.balance .primary {
+  background: var(--accent-on-panel);
+  color: #10232a;
+}
+
+.balance .ghost {
+  background: transparent;
+  color: var(--panel-ink);
+  border-color: rgb(255 255 255 / 0.28);
+}
+
+.balance .ghost:hover {
+  border-color: var(--panel-ink);
+}
+
+.content > section {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.section-head h2 {
+  font-size: var(--t-xl);
+  letter-spacing: -0.01em;
+}
+
+.section-head a {
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+
+.section-head:not(:first-child) {
+  margin-top: 1.25rem;
+}
+
+/* Ledger: amount and the balance it left, like a passbook ------------------ */
+
+.ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.ledger li:not(.empty) {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto auto;
+  gap: 0.25rem 1.25rem;
+  align-items: baseline;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ledger time {
+  font-size: var(--t-xs);
+  color: var(--ink-soft);
+  line-height: 1.25;
+}
+
+.ledger time strong {
+  display: block;
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  color: var(--ink);
+}
+
+.ledger .what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ledger .what small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+}
+
+.ledger .money {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ledger .money.in {
+  color: var(--credit);
+}
+
+.ledger .after {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+  text-align: right;
+  white-space: nowrap;
+  min-width: 7.5rem;
+}
+
+.ledger .after::before {
+  content: 'Saldo ';
+  font-size: var(--t-xs);
+}
+
+/* Cards, recipients, purchases --------------------------------------------- */
+
+.cards {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+
+.cards li:not(.empty) {
+  display: grid;
+  gap: 1.75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cards .number {
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  letter-spacing: 0.06em;
+}
+
+.cards .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.recipients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: -0.5rem;
+}
+
+.recipients button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  font-size: var(--t-xs);
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.purchases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.purchase {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1rem 1.1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.purchase header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.purchase h3 {
+  font-size: var(--t-md);
+}
+
+.purchase .total {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.purchase ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.purchase footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: var(--t-sm);
+}
+
+.state {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--credit);
+}
+
+.state.refunded,
+.state.rejected,
+.state.expired {
+  color: var(--ink-soft);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 12rem));
+  gap: 0.75rem;
+}
+
+.demo-creds {
+  margin-top: 1.5rem;
+  max-width: 28rem;
+  padding: 1rem 1.1rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  font-size: var(--t-sm);
+}
+
+.demo-creds p {
+  margin: 0 0 0.5rem;
+}
+
+.demo-creds code {
+  font-family: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Paying a store ------------------------------------------------------------ */
+
+.checkout {
+  display: grid;
+  justify-items: center;
+  padding-top: clamp(0.5rem, 4vw, 2.5rem);
+}
+
+.receipt {
+  width: min(100%, 30rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.75rem 1.5rem 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.receipt .merchant {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.receipt h1 {
+  font-size: var(--t-2xl);
+  letter-spacing: -0.02em;
+}
+
+.receipt .lines {
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--line);
+  display: grid;
+  gap: 0.45rem;
+  font-size: var(--t-sm);
+}
+
+.receipt .lines li,
+.receipt .sum {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.receipt .lines span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.receipt .lines span:last-child,
+.receipt .sum span:last-child {
+  white-space: nowrap;
+}
+
+.receipt .sum {
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--t-xl);
+  font-weight: 700;
+}
+
+.receipt .from {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.receipt .from strong {
+  color: var(--ink);
+}
+
+.receipt .actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.receipt .actions .primary {
+  min-height: 3.1rem;
+  font-size: var(--t-md);
+}
+
+.receipt .note {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.receipt .outcome {
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  font-weight: 700;
+}
+
+.receipt .outcome.ok {
+  color: var(--credit);
+}
+
+.receipt .problem {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--t-sm);
+}
+
+/* Toast --------------------------------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  max-width: min(92vw, 34rem);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--t-sm);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  z-index: 20;
+}
+
+.toast.error {
+  background: var(--danger);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: rise 160ms ease-out;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 0.5rem);
+    }
+  }
+}
+
+/* Narrow screens ------------------------------------------------------------ */
+
+@media (max-width: 60rem) {
+  .welcome,
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .balance {
+    position: static;
+  }
+}
+
+@media (max-width: 34rem) {
+  :root {
+    --gap: 1rem;
+  }
+
+  .brand span {
+    font-size: var(--t-md);
+  }
+
+  #who-name {
+    display: none;
+  }
+
+  .pair,
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ledger li:not(.empty) {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  }
+
+  .ledger .after {
+    grid-column: 2 / -1;
+    text-align: left;
+    min-width: 0;
+  }
+
+  .receipt {
+    padding: 1.4rem 1.1rem 1.1rem;
+  }
+}

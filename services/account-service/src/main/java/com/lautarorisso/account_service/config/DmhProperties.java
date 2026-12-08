@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record DmhProperties(String checkoutUrl, List<Merchant> merchants) {
 
   public DmhProperties {
-    checkoutUrl = checkoutUrl == null || checkoutUrl.isBlank() ? "http://localhost:4321/pagar/" : checkoutUrl;
+    checkoutUrl = checkoutUrl == null || checkoutUrl.isBlank() ? "http://localhost:4321/#pagar/" : checkoutUrl;
     merchants = merchants == null ? List.of() : List.copyOf(merchants);
   }
 

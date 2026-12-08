@@ -108,7 +108,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM}
-      DMH_CHECKOUT_URL: ${DMH_CHECKOUT_URL:-http://localhost:4321/pagar/}
+      DMH_CHECKOUT_URL: ${DMH_CHECKOUT_URL:-http://localhost:4321/#pagar/}
       MOSTRADOR_CLIENT_ID: ${MOSTRADOR_CLIENT_ID:-mostrador}
       MOSTRADOR_WEBHOOK_URL: ${MOSTRADOR_WEBHOOK_URL:-}
       MOSTRADOR_WEBHOOK_SECRET: ${MOSTRADOR_WEBHOOK_SECRET:-}
@@ -123,6 +123,16 @@ services:
         condition: service_started
       users-service:
         condition: service_started
+
+  frontend:
+    build:
+      context: frontend
+    container_name: frontend-digital-money-house
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-4321}:80"
+    depends_on:
+      - api-gateway
 
 volumes:
   mysql-data:

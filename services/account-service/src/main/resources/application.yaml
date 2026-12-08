@@ -20,7 +20,7 @@ spring:
 
 dmh:
   # Where the wallet's frontend shows a payment to confirm; the payment id is appended.
-  checkout-url: ${DMH_CHECKOUT_URL:http://localhost:4321/pagar/}
+  checkout-url: ${DMH_CHECKOUT_URL:http://localhost:4321/#pagar/}
   merchants:
     - code: mostrador
       name: Mostrador

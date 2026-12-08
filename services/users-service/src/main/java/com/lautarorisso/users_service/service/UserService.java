@@ -81,6 +81,14 @@ public class UserService {
         user.getDni(), user.getEmail(), user.getTelefono(), account.cvu(), account.alias(), account.id());
   }
 
+  /** The profile of whoever holds the token, so a client does not need to know its user id beforehand. */
+  public UserProfileResponse getOwnProfile(String subject) {
+    UserEntity user = userRepository.findByKeycloakSub(subject)
+        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    return new UserProfileResponse(user.getId(), user.getNombre(), user.getApellido(), user.getDni(),
+        user.getEmail(), user.getTelefono());
+  }
+
   public UserProfileResponse getProfile(Long userId, String subject) {
     UserEntity user = userRepository.findById(userId)
         .orElseThrow(() -> new ResourceNotFoundException("User not found"));

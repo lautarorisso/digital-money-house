@@ -37,6 +37,17 @@ public class AuthController {
   }
 
   @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "refreshToken")
+  @Operation(summary = "Renovar la sesión", description = "Enviar el refresh token en Authorization: Bearer <refresh token>. Devuelve tokens nuevos")
+  @ApiResponse(responseCode = "200", description = "Tokens renovados")
+  @ApiResponse(responseCode = "400", description = "Refresh token ausente, inválido o vencido")
+  @PostMapping("/auth/refresh")
+  public LoginResponse refresh(
+      @Parameter(hidden = true)
+      @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+    return authService.refresh(extractToken(authorization));
+  }
+
+  @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "refreshToken")
   @Operation(summary = "Cerrar sesión", description = "Enviar el refresh token en Authorization: Bearer <refresh token>; no el access token")
   @ApiResponse(responseCode = "200", description = "Sesión cerrada")
   @ApiResponse(responseCode = "400", description = "Refresh token ausente, inválido o vencido")

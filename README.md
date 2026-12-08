@@ -17,7 +17,8 @@ Backend de una billetera digital desarrollado con arquitectura de microservicios
 
 ```mermaid
 flowchart TD
-    C[Cliente / Postman] --> G[API Gateway :8080]
+    F[Frontend nginx :4321] --> G[API Gateway :8080]
+    C[Postman / Mostrador] --> G
     G --> U[Users Service :8083]
     G --> A[Account Service :8082]
     U -->|Creación de cuenta| A
@@ -47,7 +48,7 @@ Keycloak administra las identidades y emite los tokens. Las transferencias forma
 - Docker
 - Docker Compose
 - Git
-- Puertos libres: `3306`, `8080`, `8081`, `8083` y `8761`
+- Puertos libres: `3306`, `4321`, `8080`, `8081`, `8083` y `8761`
 
 1. Clonar el repositorio.
 
@@ -82,6 +83,17 @@ Keycloak administra las identidades y emite los tokens. Las transferencias forma
 
 Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el realm desde `docker/keycloak/realm-export.json`; no hace falta crearlo manualmente. Esperar a que los servicios aparezcan en Eureka (`http://localhost:8761`) antes de enviar solicitudes.
 
+## Frontend
+
+La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin dependencias), servida por nginx en [http://localhost:4321](http://localhost:4321). nginx también reenvía `/users-service/**` y `/accounts-service/**` al gateway, así que el navegador habla con un solo origen y no hace falta CORS.
+
+- **Entrar, crear cuenta o probar:** "Usar una billetera de prueba" registra un visitante, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio. Las credenciales quedan en el perfil para volver a entrar.
+- **Inicio:** saldo, alias y CVU para copiar, últimos movimientos con el saldo que dejó cada uno, y compras recientes.
+- **Actividad, ingresar dinero, transferir, tarjetas, compras y perfil**, cada uno con su sección.
+- **Pagar en Mostrador (`#pagar/{id}`):** la tienda manda al comprador acá. Ve los productos, el total y cuánto le queda; paga o rechaza, y vuelve a la tienda. Si no le alcanza, puede ingresar dinero y volver al mismo pago.
+
+La sesión se renueva sola con `POST /users-service/auth/refresh` antes de que venza el access token.
+
 ## Puertos y servicios
 
 | Servicio                   | Puerto en Docker | Puerto publicado en el host |
@@ -92,6 +104,7 @@ Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el real
 | users-service              | `8083`           | `8083`                      |
 | service-discovery (Eureka) | `8761`           | `8761`                      |
 | account-service            | `8082`           | No publicado                |
+| frontend (nginx)           | `80`             | `4321`                      |
 
 Para consumir la API, usar el gateway (`http://localhost:8080`). Los endpoints de `account-service` se acceden mediante `/accounts-service/**`; su puerto `8082` solo se utiliza dentro de la red de Docker, por lo que **no necesita estar libre en el host** al ejecutar con Compose.
 
@@ -122,9 +135,12 @@ En los endpoints protegidos, enviar `Authorization: Bearer <accessToken>`. Regis
 | ------ | -------------------------------------------------------------- | -------------------------------------- | ----- |
 | POST   | `/users-service/users/register`                                | Registrar usuario y crear su cuenta.   | `201` |
 | POST   | `/users-service/auth/login`                                    | Iniciar sesión.                        | `200` |
+| POST   | `/users-service/auth/refresh`                                  | Renovar la sesión con refresh token.   | `200` |
 | POST   | `/users-service/user/logout`                                   | Cerrar sesión con refresh token.       | `200` |
+| GET    | `/users-service/users/me`                                      | Consultar el perfil del token.         | `200` |
 | GET    | `/users-service/users/{userId}`                                | Consultar perfil propio.               | `200` |
 | PATCH  | `/users-service/users/{userId}`                                | Actualizar perfil.                     | `201` |
+| GET    | `/accounts-service/accounts/me`                                | Consultar la cuenta del token.         | `200` |
 | GET    | `/accounts-service/accounts/{accountId}`                       | Consultar cuenta y saldo.              | `200` |
 | PATCH  | `/accounts-service/accounts/{accountId}`                       | Cambiar alias.                         | `201` |
 | POST   | `/accounts-service/accounts/{accountId}/cards`                 | Asociar tarjeta.                       | `201` |
