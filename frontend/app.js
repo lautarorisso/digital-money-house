@@ -843,7 +843,10 @@ function busy(form, task) {
 }
 
 function bind() {
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => {
+    rememberPlace();
+    route();
+  });
 
   $('#retry').addEventListener('click', () => {
     $('#retry').hidden = true;
@@ -912,13 +915,40 @@ function renderStoreLink() {
   const url = window.DMH_CONFIG && window.DMH_CONFIG.mostradorUrl;
   const link = $('#store-link');
   if (!url) return;
-  link.href = url;
+  try {
+    // ?resume=1 tells the store to reopen the page the visitor left there.
+    const target = new URL(url);
+    target.searchParams.set('resume', '1');
+    link.href = target.href;
+  } catch {
+    link.href = url;
+  }
   link.hidden = false;
+}
+
+// Moving between the wallet and the store happens in the same tab. Each app remembers where the visitor was, so
+// coming back lands on that page and not on the start.
+const PLACE_KEY = 'dmh.place';
+
+function rememberPlace() {
+  // A payment link is for one purchase: never reopen it later.
+  if (!location.hash.startsWith('#pagar/')) store.set(PLACE_KEY, location.hash);
+}
+
+function resumePlace() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('resume')) return;
+  params.delete('resume');
+  const query = params.toString();
+  const saved = store.get(PLACE_KEY);
+  const hash = typeof saved === 'string' && /^#[a-z]*$/.test(saved) ? saved : location.hash;
+  history.replaceState(null, '', location.pathname + (query ? `?${query}` : '') + hash);
 }
 
 function start() {
   bind();
   renderStoreLink();
+  resumePlace();
   state.role = store.get(ROLE_KEY) === 'ADMIN' ? 'ADMIN' : 'CUSTOMER';
   sessions.CUSTOMER = store.get(sessionKey('CUSTOMER'));
   sessions.ADMIN = store.get(sessionKey('ADMIN'));
