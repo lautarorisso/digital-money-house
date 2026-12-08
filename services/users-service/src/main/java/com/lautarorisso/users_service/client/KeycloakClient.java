@@ -180,6 +180,31 @@ public class KeycloakClient {
         response.path("expires_in").asInt(300));
   }
 
+  /** Trades a refresh token for new tokens, so a signed-in client stays signed in past the access token's life. */
+  public LoginResponse refresh(String refreshToken) {
+    MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+    form.add("client_id", frontendClientId);
+    form.add("grant_type", "refresh_token");
+    form.add("refresh_token", refreshToken);
+    JsonNode response;
+    try {
+      response = postToken(form);
+    } catch (HttpClientErrorException.BadRequest e) {
+      throw new ValidationException("Invalid or expired refresh token");
+    } catch (HttpClientErrorException e) {
+      throw new ServiceUnavailableException(
+          "Identity provider failed during refresh (" + e.getStatusCode().value() + ")", e);
+    }
+    if (response.get("access_token") == null) {
+      throw new IllegalStateException("Keycloak token response did not contain an access token");
+    }
+    return new LoginResponse(
+        response.get("access_token").asText(),
+        response.path("refresh_token").asText(null),
+        response.path("token_type").asText("bearer"),
+        response.path("expires_in").asInt(300));
+  }
+
   public void logout(String refreshToken) {
     if (refreshToken == null || refreshToken.isBlank()) {
       return;

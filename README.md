@@ -17,7 +17,8 @@ Backend de una billetera digital desarrollado con arquitectura de microservicios
 
 ```mermaid
 flowchart TD
-    C[Cliente / Postman] --> G[API Gateway :8080]
+    F[Frontend nginx :4321] --> G[API Gateway :8080]
+    C[Postman / Mostrador] --> G
     G --> U[Users Service :8083]
     G --> A[Account Service :8082]
     U -->|Creación de cuenta| A
@@ -47,7 +48,7 @@ Keycloak administra las identidades y emite los tokens. Las transferencias forma
 - Docker
 - Docker Compose
 - Git
-- Puertos libres: `3306`, `8080`, `8081`, `8083` y `8761`
+- Puertos libres: `3306`, `4321`, `8080`, `8081`, `8083` y `8761`
 
 1. Clonar el repositorio.
 
@@ -82,6 +83,17 @@ Keycloak administra las identidades y emite los tokens. Las transferencias forma
 
 Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el realm desde `docker/keycloak/realm-export.json`; no hace falta crearlo manualmente. Esperar a que los servicios aparezcan en Eureka (`http://localhost:8761`) antes de enviar solicitudes.
 
+## Frontend
+
+La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin dependencias), servida por nginx en [http://localhost:4321](http://localhost:4321). nginx también reenvía `/users-service/**` y `/accounts-service/**` al gateway, así que el navegador habla con un solo origen y no hace falta CORS.
+
+- **Entrar, crear cuenta o probar:** "Usar una billetera de prueba" registra un visitante, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio. Las credenciales quedan en el perfil para volver a entrar.
+- **Inicio:** saldo, alias y CVU para copiar, últimos movimientos con el saldo que dejó cada uno, y compras recientes.
+- **Actividad, ingresar dinero, transferir, tarjetas, compras y perfil**, cada uno con su sección.
+- **Pagar en Mostrador (`#pagar/{id}`):** la tienda manda al comprador acá. Ve los productos, el total y cuánto le queda; paga o rechaza, y vuelve a la tienda. Si no le alcanza, puede ingresar dinero y volver al mismo pago.
+
+La sesión se renueva sola con `POST /users-service/auth/refresh` antes de que venza el access token.
+
 ## Puertos y servicios
 
 | Servicio                   | Puerto en Docker | Puerto publicado en el host |
@@ -92,6 +104,7 @@ Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el real
 | users-service              | `8083`           | `8083`                      |
 | service-discovery (Eureka) | `8761`           | `8761`                      |
 | account-service            | `8082`           | No publicado                |
+| frontend (nginx)           | `80`             | `4321`                      |
 
 Para consumir la API, usar el gateway (`http://localhost:8080`). Los endpoints de `account-service` se acceden mediante `/accounts-service/**`; su puerto `8082` solo se utiliza dentro de la red de Docker, por lo que **no necesita estar libre en el host** al ejecutar con Compose.
 
@@ -122,9 +135,12 @@ En los endpoints protegidos, enviar `Authorization: Bearer <accessToken>`. Regis
 | ------ | -------------------------------------------------------------- | -------------------------------------- | ----- |
 | POST   | `/users-service/users/register`                                | Registrar usuario y crear su cuenta.   | `201` |
 | POST   | `/users-service/auth/login`                                    | Iniciar sesión.                        | `200` |
+| POST   | `/users-service/auth/refresh`                                  | Renovar la sesión con refresh token.   | `200` |
 | POST   | `/users-service/user/logout`                                   | Cerrar sesión con refresh token.       | `200` |
+| GET    | `/users-service/users/me`                                      | Consultar el perfil del token.         | `200` |
 | GET    | `/users-service/users/{userId}`                                | Consultar perfil propio.               | `200` |
 | PATCH  | `/users-service/users/{userId}`                                | Actualizar perfil.                     | `201` |
+| GET    | `/accounts-service/accounts/me`                                | Consultar la cuenta del token.         | `200` |
 | GET    | `/accounts-service/accounts/{accountId}`                       | Consultar cuenta y saldo.              | `200` |
 | PATCH  | `/accounts-service/accounts/{accountId}`                       | Cambiar alias.                         | `201` |
 | POST   | `/accounts-service/accounts/{accountId}/cards`                 | Asociar tarjeta.                       | `201` |
@@ -137,6 +153,14 @@ En los endpoints protegidos, enviar `Authorization: Bearer <accessToken>`. Regis
 | GET    | `/accounts-service/accounts/{accountId}/transactions`          | Consultar últimos cinco movimientos.   | `200` |
 | GET    | `/accounts-service/accounts/{accountId}/activity`              | Consultar actividad con filtros.       | `200` |
 | GET    | `/accounts-service/accounts/{accountId}/activity/{transferId}` | Consultar detalle de un movimiento.    | `200` |
+| POST   | `/accounts-service/payments`                                   | Crear un cobro (comercio).             | `201` |
+| GET    | `/accounts-service/payments/{paymentId}`                       | Consultar un cobro (comercio).         | `200` |
+| POST   | `/accounts-service/payments/{paymentId}/refund`                | Reembolsar un cobro (comercio).        | `200` |
+| GET    | `/accounts-service/merchant/sales`                             | Saldo y ventas del comercio.           | `200` |
+| GET    | `/accounts-service/payments/{paymentId}/checkout`              | Ver un cobro para pagarlo.             | `200` |
+| POST   | `/accounts-service/payments/{paymentId}/confirm`               | Pagar un cobro con la billetera.       | `200` |
+| POST   | `/accounts-service/payments/{paymentId}/reject`                | Rechazar un cobro.                     | `200` |
+| GET    | `/accounts-service/accounts/{accountId}/purchases`             | Compras hechas en comercios.           | `200` |
 
 ### Usuarios y autenticación
 
@@ -294,6 +318,45 @@ Sin body. **Response: `200 OK`, sin cuerpo.** Tarjeta inexistente: `404`.
 | `GET /accounts/{accountId}/transferences`         | Consultar los últimos cinco destinatarios distintos.                         | `200`, array de `{cvu,alias}`. |
 
 Los filtros de fecha usan `YYYY-MM-DD` y `type` admite `CREDIT` o `DEBIT`. Los errores de validación devuelven `400`; acceder a recursos de otro usuario, `403`; un JWT ausente, inválido o vencido en endpoints protegidos, `401`. Los esquemas completos están en Swagger.
+
+## Pagos con la billetera en Mostrador
+
+[Mostrador](https://github.com/lautarorisso/eCommerce-api), la tienda online del mismo autor, cobra con Digital Money House. La tienda es un **comercio**: tiene su propia cuenta (`mostrador.tienda.online`) y se autentica con su propio cliente de Keycloak (`mostrador`, client credentials).
+
+```mermaid
+sequenceDiagram
+    participant C as Comprador
+    participant M as Mostrador
+    participant D as Digital Money House
+    C->>M: Confirma el pedido
+    M->>D: POST /payments (token del comercio)
+    D-->>M: id y link de pago
+    M-->>C: Redirige al link
+    C->>D: POST /payments/{id}/confirm (su cuenta)
+    D->>D: Débito al comprador y crédito al comercio, en una transacción
+    D-)M: Webhook firmado con el id del pago
+    M->>D: GET /payments/{id}
+    M->>M: Pedido pagado y stock vendido
+    D-->>C: Vuelve a la tienda
+```
+
+- **Movimientos:** el comprador ve "Compra en Mostrador · Pedido #12" en su actividad, y el comercio ve la venta.
+- **Reembolsos:** si la tienda reembolsa un pedido, el total vuelve a la billetera como "Reembolso de Mostrador · Pedido #12".
+- **Compras:** `GET /accounts/{id}/purchases` lista lo comprado en comercios, con los productos y el link al pedido.
+- **Webhook:** el cuerpo lleva solo el id del pago. La tienda lo vuelve a leer con sus credenciales, así que un aviso falso o repetido no cambia nada. La firma es `x-signature: ts=<segundos>,v1=<hex>`, con v1 = HMAC-SHA256(secreto, `id:{paymentId};request-id:{x-request-id};ts:{ts};`). Si la tienda no responde 2xx, se reintenta con espera creciente (30 s, 1 min, 2 min... hasta 1 h, 12 intentos).
+- **Vencimiento:** un cobro pendiente vence en la fecha que pide la tienda (por defecto 30 minutos, máximo 48 horas). Pedir dos veces el cobro del mismo pedido, con el mismo importe, devuelve el mismo link.
+
+Variables (en los dos proyectos tienen que coincidir el secreto del cliente y el del webhook):
+
+| Variable                   | Qué es                                                              |
+| -------------------------- | ------------------------------------------------------------------- |
+| `MOSTRADOR_CLIENT_ID`      | Cliente de Keycloak de la tienda (por defecto `mostrador`).         |
+| `MOSTRADOR_CLIENT_SECRET`  | Su secreto. `openssl rand -hex 32`.                                 |
+| `MOSTRADOR_WEBHOOK_URL`    | Adónde avisar. Local: `http://host.docker.internal:8090/api/payments/webhook`. |
+| `MOSTRADOR_WEBHOOK_SECRET` | Secreto de la firma del webhook. `openssl rand -hex 32`.            |
+| `DMH_CHECKOUT_URL`         | Página de la billetera donde se confirma un pago (se le agrega el id). |
+
+Keycloak importa el realm solo la primera vez. Si ya tenías el stack levantado, recreá el volumen de Keycloak (`docker compose down` y `docker volume rm digital-money-house_keycloak-data`) para que aparezca el cliente `mostrador`.
 
 ## Probar los endpoints con Postman
 

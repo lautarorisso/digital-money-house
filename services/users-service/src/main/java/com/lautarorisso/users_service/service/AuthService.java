@@ -27,6 +27,13 @@ public class AuthService {
     return response;
   }
 
+  public LoginResponse refresh(String refreshToken) {
+    if (refreshToken == null || refreshToken.isBlank()) {
+      throw new ValidationException("Refresh token is required");
+    }
+    return keycloakClient.refresh(refreshToken);
+  }
+
   public void logout(String refreshToken) {
     if (refreshToken == null || refreshToken.isBlank()) {
       throw new ValidationException("Refresh token is required");

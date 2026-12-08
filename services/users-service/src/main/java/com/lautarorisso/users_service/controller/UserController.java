@@ -33,6 +33,13 @@ public class UserController {
 
   private final UserService userService;
 
+  @Operation(summary = "Consultar el perfil propio", description = "El usuario del token, sin conocer su id")
+  @ApiResponse(responseCode = "200", description = "Perfil del usuario")
+  @GetMapping("/me")
+  public UserProfileResponse me(@AuthenticationPrincipal Jwt jwt) {
+    return userService.getOwnProfile(jwt.getSubject());
+  }
+
   @Operation(summary = "Consultar el perfil de usuario")
   @ApiResponse(responseCode = "200", description = "Perfil del usuario")
   @GetMapping("/{id}")

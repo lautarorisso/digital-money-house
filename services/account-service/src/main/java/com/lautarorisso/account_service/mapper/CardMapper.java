@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 public class CardMapper {
 
   public CardResponse toResponse(CardEntity card) {
-    return new CardResponse(card.getId(), card.getType());
+    String number = card.getCardNumber();
+    return new CardResponse(card.getId(), card.getType(), number.substring(Math.max(0, number.length() - 4)));
   }
 }

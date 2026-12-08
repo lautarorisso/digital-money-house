@@ -19,14 +19,15 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-    private static final String LOGOUT_PATH = "/users-service/user/logout";
+    private static final java.util.Set<String> REFRESH_TOKEN_PATHS =
+        java.util.Set.of("/users-service/user/logout", "/users-service/auth/refresh");
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/users-service/users/register", "/users-service/auth/login", "/users-service/user/logout").permitAll()
+                .requestMatchers(HttpMethod.POST, "/users-service/users/register", "/users-service/auth/login", "/users-service/auth/refresh", "/users-service/user/logout").permitAll()
                 .requestMatchers(
                     "/users-service/swagger-ui.html", "/users-service/swagger-ui/**",
                     "/users-service/v3/api-docs", "/users-service/v3/api-docs/**",
@@ -59,6 +60,6 @@ public class SecurityConfig {
     @Bean
     public BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
-        return request -> LOGOUT_PATH.equals(request.getServletPath()) ? null : defaultResolver.resolve(request);
+        return request -> REFRESH_TOKEN_PATHS.contains(request.getServletPath()) ? null : defaultResolver.resolve(request);
     }
 }

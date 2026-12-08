@@ -51,6 +51,14 @@ public class AccountService {
     }
   }
 
+  /** The account of whoever holds the token. */
+  @Transactional(readOnly = true)
+  public AccountDetailResponse getOwnAccount(String subject) {
+    AccountEntity account = accountRepository.findFirstByOwnerSub(subject)
+        .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
+    return new AccountDetailResponse(account.getId(), account.getCvu(), account.getAlias(), account.getBalance());
+  }
+
   @Transactional(readOnly = true)
   public AccountDetailResponse getAccountDetail(Long accountId, String subject) {
     AccountEntity account = accountRepository.findById(accountId)

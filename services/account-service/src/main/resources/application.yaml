@@ -18,6 +18,17 @@ spring:
         jwt:
           jwk-set-uri: http://keycloak:8081/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
 
+dmh:
+  # Where the wallet's frontend shows a payment to confirm; the payment id is appended.
+  checkout-url: ${DMH_CHECKOUT_URL:http://localhost:4321/#pagar/}
+  merchants:
+    - code: mostrador
+      name: Mostrador
+      client-id: ${MOSTRADOR_CLIENT_ID:mostrador}
+      account-alias: mostrador.tienda.online
+      webhook-url: ${MOSTRADOR_WEBHOOK_URL:}
+      webhook-secret: ${MOSTRADOR_WEBHOOK_SECRET:}
+
 springdoc:
   swagger-ui:
     config-url: /accounts-service/v3/api-docs/swagger-config

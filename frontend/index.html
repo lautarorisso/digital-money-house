@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Digital Money House</title>
+  <meta name="description" content="Billetera digital: saldo, movimientos, transferencias por CVU o alias, tarjetas y pagos en Mostrador." />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Ir al contenido</a>
+
+  <header class="top">
+    <a class="brand" href="#inicio" aria-label="Digital Money House, inicio">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15 16 5l12 10v12H4z" /><path class="door" d="M13 27v-7h6v7" /></svg>
+      <span>Digital Money House</span>
+    </a>
+    <div class="who" id="who" hidden>
+      <span id="who-name"></span>
+      <button type="button" class="quiet" id="logout">Salir</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Secciones" hidden>
+    <a href="#inicio" data-view="inicio">Inicio</a>
+    <a href="#actividad" data-view="actividad">Actividad</a>
+    <a href="#ingresar" data-view="ingresar">Ingresar dinero</a>
+    <a href="#transferir" data-view="transferir">Transferir</a>
+    <a href="#tarjetas" data-view="tarjetas">Tarjetas</a>
+    <a href="#compras" data-view="compras">Compras</a>
+    <a href="#perfil" data-view="perfil">Perfil</a>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <!-- Signed out -->
+    <section class="welcome" data-panel="entrar" hidden>
+      <div class="welcome-copy">
+        <h1>Tu plata, a mano y en orden.</h1>
+        <p>Cargá saldo desde tus tarjetas, transferí por CVU o alias y pagá tus compras en Mostrador sin salir de tu billetera.</p>
+        <p class="pay-pending" id="pay-pending" hidden>Tenés un pago de Mostrador esperando. Entrá para confirmarlo.</p>
+      </div>
+      <div class="auth">
+        <div class="auth-switch" role="tablist" aria-label="Acceso">
+          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login">Entrar</button>
+          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register">Crear cuenta</button>
+        </div>
+        <form id="login" class="form" role="tabpanel" aria-labelledby="tab-login">
+          <label>Email <input name="email" type="email" autocomplete="username" required /></label>
+          <label>Contraseña <input name="password" type="password" autocomplete="current-password" required /></label>
+          <button type="submit" class="primary">Entrar</button>
+        </form>
+        <form id="register" class="form" role="tabpanel" aria-labelledby="tab-register" hidden>
+          <div class="pair">
+            <label>Nombre <input name="nombre" required maxlength="30" autocomplete="given-name" /></label>
+            <label>Apellido <input name="apellido" required maxlength="30" autocomplete="family-name" /></label>
+          </div>
+          <div class="pair">
+            <label>DNI <input name="dni" inputmode="numeric" pattern="[0-9]{6,8}" required /></label>
+            <label>Teléfono <input name="telefono" type="tel" autocomplete="tel" /></label>
+          </div>
+          <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+          <label>Contraseña <input name="password" type="password" minlength="8" maxlength="64" autocomplete="new-password" required />
+            <small>Mínimo 8 caracteres.</small></label>
+          <button type="submit" class="primary">Crear cuenta</button>
+        </form>
+        <div class="demo">
+          <p>¿Querés probarla sin registrarte?</p>
+          <button type="button" class="secondary" id="demo">Usar una billetera de prueba</button>
+          <small>Te creamos una cuenta con una tarjeta y $&nbsp;250.000 de saldo ficticio.</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- Signed in -->
+    <div class="shell" id="shell" hidden>
+      <aside class="balance" aria-labelledby="balance-label">
+        <p id="balance-label" class="balance-label">Saldo disponible</p>
+        <p class="amount" id="balance" aria-live="polite"></p>
+        <dl class="ids">
+          <div><dt>Alias</dt><dd><span id="alias"></span> <button type="button" class="copy" data-copy="alias">Copiar</button></dd></div>
+          <div><dt>CVU</dt><dd><span id="cvu"></span> <button type="button" class="copy" data-copy="cvu">Copiar</button></dd></div>
+        </dl>
+        <div class="balance-actions">
+          <a class="button primary" href="#ingresar">Ingresar dinero</a>
+          <a class="button ghost" href="#transferir">Transferir</a>
+        </div>
+      </aside>
+
+      <div class="content">
+        <section data-panel="inicio" hidden>
+          <header class="section-head"><h2>Últimos movimientos</h2><a href="#actividad">Ver toda la actividad</a></header>
+          <ol class="ledger" id="recent"></ol>
+          <header class="section-head"><h2>Compras recientes</h2><a href="#compras">Ver compras</a></header>
+          <ol class="purchases" id="recent-purchases"></ol>
+        </section>
+
+        <section data-panel="actividad" hidden>
+          <header class="section-head"><h2>Actividad</h2></header>
+          <form id="filters" class="filters">
+            <label>Tipo
+              <select name="type">
+                <option value="">Todos</option>
+                <option value="CREDIT">Ingresos</option>
+                <option value="DEBIT">Egresos</option>
+              </select>
+            </label>
+            <label>Período
+              <select name="period">
+                <option value="">Todo</option>
+                <option value="0">Hoy</option>
+                <option value="7">Últimos 7 días</option>
+                <option value="30">Últimos 30 días</option>
+                <option value="365">Último año</option>
+              </select>
+            </label>
+          </form>
+          <ol class="ledger full" id="activity"></ol>
+        </section>
+
+        <section data-panel="ingresar" hidden>
+          <header class="section-head"><h2>Ingresar dinero</h2></header>
+          <form id="deposit" class="form narrow">
+            <fieldset class="choice" id="deposit-cards"><legend>Desde qué tarjeta</legend></fieldset>
+            <label>Monto (ARS) <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required /></label>
+            <button type="submit" class="primary">Ingresar</button>
+          </form>
+        </section>
+
+        <section data-panel="transferir" hidden>
+          <header class="section-head"><h2>Transferir</h2></header>
+          <form id="transfer" class="form narrow">
+            <label>CVU o alias de destino <input name="destination" required maxlength="60" autocomplete="off" /></label>
+            <div class="recipients" id="recipients"></div>
+            <label>Monto (ARS) <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required /></label>
+            <button type="submit" class="primary">Transferir</button>
+          </form>
+        </section>
+
+        <section data-panel="tarjetas" hidden>
+          <header class="section-head"><h2>Tarjetas</h2></header>
+          <ul class="cards" id="cards"></ul>
+          <form id="new-card" class="form narrow">
+            <h3>Agregar tarjeta</h3>
+            <label>Número <input name="cardNumber" inputmode="numeric" pattern="[0-9 ]{12,23}" required autocomplete="cc-number" /></label>
+            <fieldset class="choice inline">
+              <legend>Tipo</legend>
+              <label><input type="radio" name="type" value="DEBIT" checked /> Débito</label>
+              <label><input type="radio" name="type" value="CREDIT" /> Crédito</label>
+            </fieldset>
+            <button type="submit" class="secondary">Agregar tarjeta</button>
+          </form>
+        </section>
+
+        <section data-panel="compras" hidden>
+          <header class="section-head"><h2>Compras</h2></header>
+          <p class="hint">Lo que pagaste en comercios con tu billetera. Si te reembolsan, el dinero vuelve a tu saldo.</p>
+          <ol class="purchases" id="purchases"></ol>
+        </section>
+
+        <section data-panel="perfil" hidden>
+          <header class="section-head"><h2>Perfil</h2></header>
+          <form id="profile" class="form narrow">
+            <div class="pair">
+              <label>Nombre <input name="nombre" required maxlength="30" /></label>
+              <label>Apellido <input name="apellido" required maxlength="30" /></label>
+            </div>
+            <div class="pair">
+              <label>DNI <input name="dni" inputmode="numeric" pattern="[0-9]{6,8}" required /></label>
+              <label>Teléfono <input name="telefono" type="tel" /></label>
+            </div>
+            <label>Email <input name="email" type="email" required /></label>
+            <button type="submit" class="secondary">Guardar cambios</button>
+          </form>
+          <form id="alias-form" class="form narrow">
+            <label>Alias <input name="alias" required maxlength="60" />
+              <small>Así te encuentran para transferirte. Tiene que ser único.</small></label>
+            <button type="submit" class="secondary">Cambiar alias</button>
+          </form>
+          <div class="demo-creds" id="demo-creds" hidden></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Paying a store -->
+    <section class="checkout" data-panel="pagar" hidden>
+      <div id="checkout"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
