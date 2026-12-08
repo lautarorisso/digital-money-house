@@ -4,7 +4,6 @@
 const API = (window.DMH_CONFIG && window.DMH_CONFIG.apiBase) || '';
 const SESSION_KEY = 'dmh.session';
 const DEMO_KEY = 'dmh.demo';
-const AFTER_LOGIN_KEY = 'dmh.afterLogin';
 const TOPUP_KEY = 'dmh.topupFor';
 const VIEWS = ['inicio', 'actividad', 'ingresar', 'transferir', 'tarjetas', 'compras', 'perfil'];
 
@@ -160,14 +159,21 @@ async function refreshSession() {
 /** Authenticated call: renews the access token before it expires, and once more if the API says it expired. */
 async function api(method, path, options = {}) {
   if (!state.session) throw new ApiError(401, ERRORS_BY_STATUS[401]);
-  if (Date.now() > state.session.expiresAt - 20_000) await refreshSession().catch(signOutQuietly);
+  if (Date.now() > state.session.expiresAt - 20_000) {
+    await refreshSession().catch(async (e) => {
+      signOutQuietly();
+      if (preparing) throw e; // already preparing a wallet: let that attempt decide
+      await ensureWallet();
+    });
+  }
   try {
     return await request(method, path, { ...options, token: state.session?.accessToken });
   } catch (error) {
     if (error.status !== 401 || !state.session) throw error;
-    await refreshSession().catch((e) => {
+    await refreshSession().catch(async (e) => {
       signOutQuietly();
-      throw e;
+      if (preparing) throw e;
+      await ensureWallet();
     });
     return request(method, path, { ...options, token: state.session.accessToken });
   }
@@ -226,21 +232,12 @@ async function refreshAccount() {
   renderBalance();
 }
 
-async function logout() {
-  const refreshToken = state.session?.refreshToken;
-  signOutQuietly();
-  if (refreshToken) request('POST', '/users-service/user/logout', { token: refreshToken }).catch(() => {});
-  renderChrome();
-  location.hash = '';
-  route();
-}
-
 function randomDigits(length) {
   const values = crypto.getRandomValues(new Uint8Array(length));
   return Array.from(values, (v) => v % 10).join('').replace(/^0/, '4');
 }
 
-/** A throwaway wallet: registers a visitor, signs in, adds a card and loads $250.000 from it. */
+/** A throwaway wallet: registers a visitor, signs in, adds a card and loads $250.000 from it. Deleted every 6 h. */
 async function createDemoWallet() {
   const id = randomDigits(8);
   const email = `visitante.${id}@demo.dmh`;
@@ -257,6 +254,42 @@ async function createDemoWallet() {
     body: { cardId: card.id, amount: 250000 },
   });
   await refreshAccount();
+}
+
+/**
+ * Every visitor gets a wallet without signing in: the saved session if it still works, else the same demo
+ * credentials again, else (after the 6-hour reset deleted it) a brand-new wallet.
+ */
+let preparing = null;
+function ensureWallet() {
+  preparing ??= (async () => {
+    if (state.session) {
+      try {
+        await loadMe();
+        return;
+      } catch {
+        signOutQuietly();
+      }
+    }
+    const demo = store.get(DEMO_KEY);
+    if (demo) {
+      try {
+        await login(demo.email, demo.password);
+        return;
+      } catch {
+        signOutQuietly();
+        store.remove(DEMO_KEY);
+      }
+    }
+    await createDemoWallet();
+  })().finally(() => (preparing = null));
+  return preparing;
+}
+
+function showPrepareError(error) {
+  showPanel('preparando');
+  $('#preparing-text').textContent = `No pudimos preparar tu billetera. ${error.message}`;
+  $('#retry').hidden = false;
 }
 
 // Chrome --------------------------------------------------------------------
@@ -296,10 +329,14 @@ async function route() {
   const hash = location.hash.replace(/^#/, '');
   const payment = hash.match(/^pagar\/([0-9a-f-]{36})$/i);
   if (!state.session || !state.account) {
-    if (payment) store.set(AFTER_LOGIN_KEY, location.hash);
-    $('#pay-pending').hidden = !(payment || store.get(AFTER_LOGIN_KEY));
-    showPanel('entrar');
-    return;
+    showPanel('preparando');
+    $('#preparing-text').textContent = 'Preparando tu billetera de prueba…';
+    try {
+      await ensureWallet();
+    } catch (error) {
+      showPrepareError(error);
+      return;
+    }
   }
   if (payment) {
     showPanel('pagar');
@@ -320,18 +357,8 @@ async function route() {
   try {
     await loaders[view]();
   } catch (error) {
-    if (error.status === 401) return route();
     fail(error);
   }
-}
-
-/** After signing in, go back to the payment that sent the buyer here, if there was one. */
-function afterSignIn() {
-  $('#toast').hidden = true;
-  const pending = store.get(AFTER_LOGIN_KEY);
-  store.remove(AFTER_LOGIN_KEY);
-  if (pending && location.hash !== pending) location.hash = pending;
-  else route();
 }
 
 // Home and activity ----------------------------------------------------------
@@ -502,14 +529,9 @@ async function loadProfile() {
   ['nombre', 'apellido', 'dni', 'telefono', 'email'].forEach((field) => {
     form[field].value = state.user[field] ?? '';
   });
+  // The demo reset finds throwaway wallets by their email, so it stays fixed.
+  form.email.readOnly = String(state.user.email).endsWith('@demo.dmh');
   $('#alias-form').alias.value = state.account.alias;
-  const demo = store.get(DEMO_KEY);
-  const box = $('#demo-creds');
-  box.hidden = !(demo && demo.email === state.user.email);
-  if (!box.hidden) {
-    box.innerHTML = `<p>Es una billetera de prueba. Para volver a entrar usá:</p>
-      <p>Email <code>${escapeHtml(demo.email)}</code><br />Contraseña <code>${escapeHtml(demo.password)}</code></p>`;
-  }
 }
 
 async function saveProfile(form) {
@@ -650,58 +672,10 @@ function busy(form, task) {
 function bind() {
   window.addEventListener('hashchange', route);
 
-  const tabs = { login: $('#tab-login'), register: $('#tab-register') };
-  const pick = (name) => {
-    Object.entries(tabs).forEach(([key, tab]) => {
-      tab.setAttribute('aria-selected', String(key === name));
-      $(`#${key}`).hidden = key !== name;
-    });
-  };
-  tabs.login.addEventListener('click', () => pick('login'));
-  tabs.register.addEventListener('click', () => pick('register'));
-
-  $('#login').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const form = e.target;
-    busy(form, async () => {
-      await login(form.email.value.trim(), form.password.value);
-      form.reset();
-      afterSignIn();
-    });
+  $('#retry').addEventListener('click', () => {
+    $('#retry').hidden = true;
+    ensureWallet().then(route).catch(showPrepareError);
   });
-
-  $('#register').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const form = e.target;
-    busy(form, async () => {
-      const data = Object.fromEntries(new FormData(form));
-      await request('POST', '/users-service/users/register', {
-        body: { ...data, dni: Number(data.dni), telefono: data.telefono || null, email: data.email.trim() },
-      });
-      await login(data.email.trim(), data.password);
-      form.reset();
-      notify('Creaste tu cuenta. Agregá una tarjeta para ingresar dinero.');
-      afterSignIn();
-    });
-  });
-
-  $('#demo').addEventListener('click', (e) => {
-    const button = e.currentTarget;
-    button.disabled = true;
-    button.textContent = 'Creando tu billetera…';
-    createDemoWallet()
-      .then(() => {
-        notify('Listo: tenés una billetera de prueba con $\u00a0250.000.');
-        afterSignIn();
-      })
-      .catch(fail)
-      .finally(() => {
-        button.disabled = false;
-        button.textContent = 'Usar una billetera de prueba';
-      });
-  });
-
-  $('#logout').addEventListener('click', logout);
 
   document.querySelectorAll('[data-copy]').forEach((button) => button.addEventListener('click', () => {
     const value = state.account?.[button.dataset.copy] ?? '';
@@ -751,18 +725,9 @@ function bind() {
   });
 }
 
-async function start() {
+function start() {
   bind();
-  const saved = store.get(SESSION_KEY);
-  if (saved?.refreshToken) {
-    state.session = saved;
-    try {
-      await loadMe();
-    } catch {
-      signOutQuietly();
-    }
-  }
-  renderChrome();
+  state.session = store.get(SESSION_KEY);
   route();
 }
 

@@ -314,6 +314,11 @@ select {
   min-width: 0;
 }
 
+input[readonly] {
+  color: var(--ink-soft);
+  background: transparent;
+}
+
 input:focus,
 select:focus {
   border-color: var(--focus);
@@ -380,87 +385,20 @@ input[type='radio'] {
   list-style: none;
 }
 
-/* Signed out --------------------------------------------------------------- */
+/* Preparing the visitor's wallet ------------------------------------------- */
 
-.welcome {
+.preparing {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: clamp(2rem, 6vw, 5rem);
-  align-items: start;
-  padding-top: clamp(1rem, 5vw, 3.5rem);
-}
-
-.welcome h1 {
-  font-size: clamp(2.2rem, 1.4rem + 3.4vw, 3.9rem);
-  letter-spacing: -0.025em;
-  max-width: 12ch;
-}
-
-.welcome-copy p {
-  font-size: var(--t-lg);
+  justify-items: center;
+  gap: 1rem;
+  padding: clamp(3rem, 12vw, 8rem) 0;
+  text-align: center;
   color: var(--ink-soft);
-  max-width: 38ch;
-  margin: 1.25rem 0 0;
 }
 
-.welcome-copy .pay-pending {
-  color: var(--ink);
-  font-size: var(--t-md);
-  font-weight: 600;
-  padding-left: 0.85rem;
-  border-left: 3px solid var(--accent);
-}
-
-.auth {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 1.5rem;
-  display: grid;
-  gap: 1.25rem;
-}
-
-.auth-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-bottom: 1px solid var(--line);
-}
-
-.auth-switch button {
-  background: none;
-  border: 0;
-  padding: 0.6rem;
-  font-weight: 600;
-  color: var(--ink-soft);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  cursor: pointer;
-}
-
-.auth-switch button[aria-selected='true'] {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
-
-.demo {
-  display: grid;
-  gap: 0.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px dashed var(--line);
-}
-
-.demo p {
+.preparing p {
   margin: 0;
-  font-weight: 600;
-  font-size: var(--t-sm);
-}
-
-.demo .secondary {
-  border-color: var(--ink-soft);
-}
-
-.demo small {
-  color: var(--ink-soft);
+  max-width: 40ch;
 }
 
 /* Signed in: balance and content ------------------------------------------- */
@@ -781,23 +719,23 @@ input[type='radio'] {
   gap: 0.75rem;
 }
 
-.demo-creds {
-  margin-top: 1.5rem;
+.demo-note {
+  margin: 1.5rem 0 0;
   max-width: 28rem;
   padding: 1rem 1.1rem;
   border: 1px dashed var(--line);
   border-radius: var(--radius);
   font-size: var(--t-sm);
+  color: var(--ink-soft);
 }
 
-.demo-creds p {
-  margin: 0 0 0.5rem;
-}
-
-.demo-creds code {
-  font-family: inherit;
+.demo-tag {
+  flex: none;
+  font-size: var(--t-xs);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
 }
 
 /* Paying a store ------------------------------------------------------------ */
@@ -946,7 +884,6 @@ input[type='radio'] {
 /* Narrow screens ------------------------------------------------------------ */
 
 @media (max-width: 60rem) {
-  .welcome,
   .shell {
     grid-template-columns: minmax(0, 1fr);
   }

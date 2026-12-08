@@ -22,7 +22,7 @@
     </a>
     <div class="who" id="who" hidden>
       <span id="who-name"></span>
-      <button type="button" class="quiet" id="logout">Salir</button>
+      <span class="demo-tag">Billetera de prueba</span>
     </div>
   </header>
 
@@ -37,43 +37,10 @@
   </nav>
 
   <main id="main" tabindex="-1">
-    <!-- Signed out -->
-    <section class="welcome" data-panel="entrar" hidden>
-      <div class="welcome-copy">
-        <h1>Tu plata, a mano y en orden.</h1>
-        <p>Cargá saldo desde tus tarjetas, transferí por CVU o alias y pagá tus compras en Mostrador sin salir de tu billetera.</p>
-        <p class="pay-pending" id="pay-pending" hidden>Tenés un pago de Mostrador esperando. Entrá para confirmarlo.</p>
-      </div>
-      <div class="auth">
-        <div class="auth-switch" role="tablist" aria-label="Acceso">
-          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login">Entrar</button>
-          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register">Crear cuenta</button>
-        </div>
-        <form id="login" class="form" role="tabpanel" aria-labelledby="tab-login">
-          <label>Email <input name="email" type="email" autocomplete="username" required /></label>
-          <label>Contraseña <input name="password" type="password" autocomplete="current-password" required /></label>
-          <button type="submit" class="primary">Entrar</button>
-        </form>
-        <form id="register" class="form" role="tabpanel" aria-labelledby="tab-register" hidden>
-          <div class="pair">
-            <label>Nombre <input name="nombre" required maxlength="30" autocomplete="given-name" /></label>
-            <label>Apellido <input name="apellido" required maxlength="30" autocomplete="family-name" /></label>
-          </div>
-          <div class="pair">
-            <label>DNI <input name="dni" inputmode="numeric" pattern="[0-9]{6,8}" required /></label>
-            <label>Teléfono <input name="telefono" type="tel" autocomplete="tel" /></label>
-          </div>
-          <label>Email <input name="email" type="email" autocomplete="email" required /></label>
-          <label>Contraseña <input name="password" type="password" minlength="8" maxlength="64" autocomplete="new-password" required />
-            <small>Mínimo 8 caracteres.</small></label>
-          <button type="submit" class="primary">Crear cuenta</button>
-        </form>
-        <div class="demo">
-          <p>¿Querés probarla sin registrarte?</p>
-          <button type="button" class="secondary" id="demo">Usar una billetera de prueba</button>
-          <small>Te creamos una cuenta con una tarjeta y $&nbsp;250.000 de saldo ficticio.</small>
-        </div>
-      </div>
+    <!-- While the visitor's wallet is being prepared -->
+    <section class="preparing" data-panel="preparando" hidden>
+      <p id="preparing-text">Preparando tu billetera de prueba…</p>
+      <button type="button" class="secondary" id="retry" hidden>Probar de nuevo</button>
     </section>
 
     <!-- Signed in -->
@@ -181,7 +148,7 @@
               <small>Así te encuentran para transferirte. Tiene que ser único.</small></label>
             <button type="submit" class="secondary">Cambiar alias</button>
           </form>
-          <div class="demo-creds" id="demo-creds" hidden></div>
+          <p class="demo-note">Es una billetera de prueba: el saldo es ficticio y todo se borra cada 6 horas. Después te damos una nueva, otra vez con $&nbsp;250.000.</p>
         </section>
       </div>
     </div>
