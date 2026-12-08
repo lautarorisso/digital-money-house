@@ -60,7 +60,7 @@ class PaymentPersistenceTest {
     jdbc.update("INSERT INTO accounts (alias, cvu, user_id, balance, owner_sub) VALUES (?, ?, ?, 1000.00, ?)",
         sub, String.format("%022d", userId), userId, sub);
     buyerId = jdbc.queryForObject("SELECT id FROM accounts WHERE user_id = ?", Long.class, userId);
-    jdbc.update("UPDATE accounts SET balance = 0 WHERE alias = 'mostrador.tienda.online'");
+    jdbc.update("UPDATE accounts SET balance = 0 WHERE alias = 'tienda.online.demo'");
   }
 
   private String owner() {
@@ -86,7 +86,7 @@ class PaymentPersistenceTest {
 
     assertEquals("APPROVED", paid.status());
     assertEquals(0, new BigDecimal("750.00").compareTo(balance("id = ?", buyerId)));
-    assertEquals(0, new BigDecimal("250.00").compareTo(balance("alias = ?", "mostrador.tienda.online")));
+    assertEquals(0, new BigDecimal("250.00").compareTo(balance("alias = ?", "tienda.online.demo")));
     assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM payment_items WHERE payment_id = ?", Integer.class,
         created.id()));
     List<PaymentResponse> purchases = payments.purchases(owner(), buyerId);

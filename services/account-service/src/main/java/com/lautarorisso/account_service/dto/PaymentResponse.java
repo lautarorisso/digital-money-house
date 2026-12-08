@@ -11,7 +11,7 @@ public record PaymentResponse(
     @Schema(example = "PENDING", allowableValues = {"PENDING", "APPROVED", "REJECTED", "EXPIRED", "REFUNDED"})
     String status,
     @Schema(example = "mostrador") String merchantCode,
-    @Schema(example = "Mostrador") String merchantName,
+    @Schema(example = "Tienda") String merchantName,
     @Schema(example = "12") String externalReference,
     @Schema(example = "Pedido #12") String description,
     @Schema(example = "91998.00") BigDecimal amount,

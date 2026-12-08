@@ -31,9 +31,9 @@ class InternalTransferServiceTest {
   @Test
   void theStoresSettlementAccountOnlySendsMoneyAsRefunds() throws Exception {
     DmhProperties merchants = new DmhProperties(null, List.of(new DmhProperties.Merchant(
-        "mostrador", "Mostrador", "mostrador", "mostrador.tienda.online", null, null)));
+        "mostrador", "Tienda", "mostrador", "tienda.online.demo", null, null)));
     InternalTransferService service = new InternalTransferService(accounts, transactions, merchants);
-    AccountEntity store = account(1L, "mostrador.tienda.online", "store-sub", "500.00");
+    AccountEntity store = account(1L, "tienda.online.demo", "store-sub", "500.00");
     AccountEntity visitor = account(2L, "farol.trigo.ancla", "visitor-sub", "0.00");
     when(accounts.findOwnerSubById(1L)).thenReturn(Optional.of("store-sub"));
     when(accounts.findIdByDestination("farol.trigo.ancla")).thenReturn(Optional.of(2L));

@@ -49,7 +49,7 @@ class DemoWalletResetTest {
   @BeforeEach
   void setUp() {
     when(keycloak.getServiceAccountToken()).thenReturn("token");
-    store = jdbc.queryForObject("SELECT id FROM accounts WHERE alias = 'mostrador.tienda.online'", Long.class);
+    store = jdbc.queryForObject("SELECT id FROM accounts WHERE alias = 'tienda.online.demo'", Long.class);
   }
 
   private long wallet(String email, String sub, String balance) {

@@ -44,7 +44,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class PaymentServiceTest {
 
   private static final Instant NOW = Instant.parse("2026-12-08T15:00:00Z");
-  private static final String ALIAS = "mostrador.tienda.online";
+  private static final String ALIAS = "tienda.online.demo";
 
   @Mock PaymentRepository payments;
   @Mock AccountRepository accounts;
@@ -58,7 +58,7 @@ class PaymentServiceTest {
   @BeforeEach
   void setUp() throws Exception {
     DmhProperties properties = new DmhProperties("http://wallet/pagar/", List.of(new DmhProperties.Merchant(
-        "mostrador", "Mostrador", "mostrador", ALIAS, "http://shop/api/payments/webhook", "secret")));
+        "mostrador", "Tienda", "mostrador", ALIAS, "http://shop/api/payments/webhook", "secret")));
     service = new PaymentService(payments, accounts, transactions, notifier, properties,
         Clock.fixed(NOW, ZoneOffset.UTC));
     buyer = account(4L, "buyer-sub", "1000.00");
@@ -113,7 +113,7 @@ class PaymentServiceTest {
     TransactionEntity debit = saved.getAllValues().get(0);
     assertEquals("DEBIT", debit.getType());
     assertEquals(new BigDecimal("-250.00"), debit.getAmount());
-    assertEquals("Compra en Mostrador · Pedido #12", debit.getDescription());
+    assertEquals("Compra en Tienda · Pedido #12", debit.getDescription());
     assertEquals(9L, debit.getCounterpartyAccountId());
     verify(notifier).notifyAfterCommit(payment.getId());
   }

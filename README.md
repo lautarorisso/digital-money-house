@@ -18,7 +18,7 @@ Backend de una billetera digital desarrollado con arquitectura de microservicios
 ```mermaid
 flowchart TD
     F[Frontend nginx :4321] --> G[API Gateway :8080]
-    C[Postman / Mostrador] --> G
+    C[Postman / Tienda] --> G
     G --> U[Users Service :8083]
     G --> A[Account Service :8082]
     U -->|Creación de cuenta| A
@@ -87,15 +87,15 @@ Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el real
 
 La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin dependencias), servida por nginx en [http://localhost:4321](http://localhost:4321). nginx también reenvía `/users-service/**` y `/accounts-service/**` al gateway, así que el navegador habla con un solo origen y no hace falta CORS.
 
-- **Cliente o Admin:** arriba a la derecha se elige con qué billetera entrar, y cada una guarda su sesión. *Admin* es Mostrador, la tienda: entra a la cuenta donde se acreditan las ventas (`POST /users-service/auth/demo-admin`, sin credenciales; la primera vez crea su identidad en Keycloak y le cambia la contraseña en cada ingreso). En "Ventas" ve lo cobrado. *Cliente* es la billetera de prueba de cada visitante.
-- **Ir a Mostrador:** al lado del selector hay un enlace que abre la tienda en otra pestaña. Su dirección sale de `MOSTRADOR_URL` (por defecto `http://localhost:8080`; con la tienda en el 8090, `MOSTRADOR_URL=http://localhost:8090`). El contenedor escribe `config.js` al arrancar, sin reconstruir la imagen.
+- **Cliente o Admin:** arriba a la derecha se elige con qué billetera entrar, y cada una guarda su sesión. *Admin* es la Tienda: entra a la cuenta donde se acreditan las ventas (`POST /users-service/auth/demo-admin`, sin credenciales; la primera vez crea su identidad en Keycloak y le cambia la contraseña en cada ingreso). En "Ventas" ve lo cobrado. *Cliente* es la billetera de prueba de cada visitante.
+- **Ir a la Tienda:** al lado del selector hay un enlace que abre la tienda en otra pestaña. Su dirección sale de `MOSTRADOR_URL` (por defecto `http://localhost:8090`: el gateway de la billetera ocupa el 8080, así que la tienda corre en el 8090). El contenedor escribe `config.js` al arrancar, sin reconstruir la imagen.
 - **Sin login:** cada visitante recibe al entrar una billetera de prueba propia. El frontend registra un usuario `@demo.dmh`, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio, y guarda la sesión en el navegador. Registro y login siguen disponibles en la API (Swagger y Postman).
 - **Reinicio cada 6 horas** (`DEMO_MODE=true`): `users-service` borra las billeteras de prueba con sus tarjetas, movimientos, compras e identidad en Keycloak. Los movimientos de otras cuentas que apuntaban a ellas (como las ventas de la tienda) quedan, sin el vínculo, para que los saldos sigan cerrando. Al volver, el visitante recibe una billetera nueva.
 - **Inicio:** saldo, alias y CVU para copiar, últimos movimientos con el saldo que dejó cada uno, y compras recientes.
 - **Actividad, ingresar dinero, transferir, tarjetas, compras y perfil**, cada uno con su sección.
 - **Tarjetas:** al escribir el número se agrupa de a 4 (4-6-5 en American Express), se valida con Luhn y se detecta la marca con las reglas reales de prefijos. El banco sale de una tabla de BINs **de prueba** (por ejemplo 450799 Banco Galicia, 530107 Banco Macro), no de una base real: alcanza para la demo, y un sistema real usaría una base de BINs comercial.
 - **Tope de ingreso:** hasta $ 999.999,99 por ingreso desde tarjeta, validado en la API y en la interfaz.
-- **Pagar en Mostrador (`#pagar/{id}`):** la tienda manda al comprador acá. Ve los productos, el total y cuánto le queda; paga o rechaza, y vuelve a la tienda. Si no le alcanza, puede ingresar dinero y volver al mismo pago.
+- **Pagar en la Tienda (`#pagar/{id}`):** la tienda manda al comprador acá. Ve los productos, el total y cuánto le queda; paga o rechaza, y vuelve a la tienda. Si no le alcanza, puede ingresar dinero y volver al mismo pago.
 
 La sesión se renueva sola con `POST /users-service/auth/refresh` antes de que venza el access token.
 
@@ -324,14 +324,14 @@ Sin body. **Response: `200 OK`, sin cuerpo.** Tarjeta inexistente: `404`.
 
 Los filtros de fecha usan `YYYY-MM-DD` y `type` admite `CREDIT` o `DEBIT`. Los errores de validación devuelven `400`; acceder a recursos de otro usuario, `403`; un JWT ausente, inválido o vencido en endpoints protegidos, `401`. Los esquemas completos están en Swagger.
 
-## Pagos con la billetera en Mostrador
+## Pagos con la billetera en la Tienda
 
-[Mostrador](https://github.com/lautarorisso/eCommerce-api), la tienda online del mismo autor, cobra con Digital Money House. La tienda es un **comercio**: tiene su propia cuenta (`mostrador.tienda.online`) y se autentica con su propio cliente de Keycloak (`mostrador`, client credentials).
+La [Tienda](https://github.com/lautarorisso/eCommerce-api), la tienda online del mismo autor, cobra con Digital Money House. La tienda es un **comercio**: tiene su propia cuenta (`tienda.online.demo`) y se autentica con su propio cliente de Keycloak (`mostrador`, client credentials).
 
 ```mermaid
 sequenceDiagram
     participant C as Comprador
-    participant M as Mostrador
+    participant M as Tienda
     participant D as Digital Money House
     C->>M: Confirma el pedido
     M->>D: POST /payments (token del comercio)
@@ -345,8 +345,8 @@ sequenceDiagram
     D-->>C: Vuelve a la tienda
 ```
 
-- **Movimientos:** el comprador ve "Compra en Mostrador · Pedido #12" en su actividad, y el comercio ve la venta.
-- **Reembolsos:** si la tienda reembolsa un pedido, el total vuelve a la billetera como "Reembolso de Mostrador · Pedido #12".
+- **Movimientos:** el comprador ve "Compra en Tienda · Pedido #12" en su actividad, y el comercio ve la venta.
+- **Reembolsos:** si la tienda reembolsa un pedido, el total vuelve a la billetera como "Reembolso de Tienda · Pedido #12".
 - **Compras:** `GET /accounts/{id}/purchases` lista lo comprado en comercios, con los productos y el link al pedido.
 - **Webhook:** el cuerpo lleva solo el id del pago. La tienda lo vuelve a leer con sus credenciales, así que un aviso falso o repetido no cambia nada. La firma es `x-signature: ts=<segundos>,v1=<hex>`, con v1 = HMAC-SHA256(secreto, `id:{paymentId};request-id:{x-request-id};ts:{ts};`). Si la tienda no responde 2xx, se reintenta con espera creciente (30 s, 1 min, 2 min... hasta 1 h, 12 intentos).
 - **Vencimiento:** un cobro pendiente vence en la fecha que pide la tienda (por defecto 30 minutos, máximo 48 horas). Pedir dos veces el cobro del mismo pedido, con el mismo importe, devuelve el mismo link.

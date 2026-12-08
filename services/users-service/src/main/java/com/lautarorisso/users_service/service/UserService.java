@@ -1,5 +1,7 @@
 package com.lautarorisso.users_service.service;
 
+import com.lautarorisso.users_service.demo.DemoStoreLogin;
+
 import com.lautarorisso.users_service.client.AccountClient;
 import com.lautarorisso.users_service.client.KeycloakClient;
 import com.lautarorisso.users_service.dto.AccountResponse;
@@ -111,7 +113,7 @@ public class UserService {
         && request.email() == null && request.telefono() == null && request.password() == null) {
       throw new ValidationException("At least one user field is required");
     }
-    boolean demoAccount = user.getEmail().endsWith("@demo.dmh") || "tienda@mostrador.local".equals(user.getEmail());
+    boolean demoAccount = user.getEmail().endsWith("@demo.dmh") || DemoStoreLogin.STORE_EMAIL.equals(user.getEmail());
     if (demoAccount && ((request.email() != null && !request.email().equals(user.getEmail()))
         || request.password() != null)) {
       // The demo finds these accounts by email and manages their passwords itself.

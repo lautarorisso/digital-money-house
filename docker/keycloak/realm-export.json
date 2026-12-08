@@ -56,7 +56,7 @@
     },
     {
       "clientId": "${MOSTRADOR_CLIENT_ID}",
-      "name": "Mostrador (comercio)",
+      "name": "Tienda (comercio)",
       "description": "Tienda que cobra con la billetera. Solo client credentials.",
       "enabled": true,
       "publicClient": false,

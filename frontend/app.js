@@ -338,12 +338,12 @@ function renderRole() {
   $('#alias-form').hidden = admin;
   $('#sales-title').textContent = admin ? 'Ventas' : 'Compras';
   $('#sales-hint').textContent = admin
-    ? 'Lo que cobró Mostrador con la billetera. Si la tienda reembolsa una venta, el dinero vuelve al comprador.'
+    ? 'Lo que cobró la Tienda con la billetera. Si la tienda reembolsa una venta, el dinero vuelve al comprador.'
     : 'Lo que pagaste en comercios con tu billetera. Si te reembolsan, el dinero vuelve a tu saldo.';
   $('#recent-sales-title').textContent = admin ? 'Ventas recientes' : 'Compras recientes';
   $('#recent-sales-link').textContent = admin ? 'Ver ventas' : 'Ver compras';
   $('#demo-note').textContent = admin
-    ? 'Es la cuenta de Mostrador: acá entra lo que cobran las ventas y de acá salen los reembolsos. La comparten todos los que prueban la demo.'
+    ? 'Es la cuenta de la Tienda: acá entra lo que cobran las ventas y de acá salen los reembolsos. La comparten todos los que prueban la demo.'
     : 'Es una billetera de prueba: el saldo es ficticio y todo se borra cada 6 horas. Después te damos una nueva, otra vez con $\u00a0250.000.';
 }
 
@@ -690,8 +690,8 @@ async function loadPurchases(selector, limit) {
   const admin = state.role === 'ADMIN';
   const list = await api('GET', `/accounts-service/accounts/${state.account.id}/${admin ? 'sales' : 'purchases'}`);
   $(selector).innerHTML = purchasesHtml(list.slice(0, limit), admin
-    ? 'Todavía no hay ventas. Comprá algo en Mostrador como cliente y pagalo con la billetera.'
-    : 'Cuando pagues en Mostrador con tu billetera, tus compras aparecen acá.', admin);
+    ? 'Todavía no hay ventas. Comprá algo en la Tienda como cliente y pagalo con la billetera.'
+    : 'Cuando pagues en la Tienda con tu billetera, tus compras aparecen acá.', admin);
 }
 
 // Profile -------------------------------------------------------------------
@@ -907,7 +907,7 @@ function bind() {
   });
 }
 
-/** "Ir a Mostrador": opens the store in another tab. The address comes from config.js (MOSTRADOR_URL in compose). */
+/** "Ir a la Tienda": opens the store in another tab. The address comes from config.js (MOSTRADOR_URL in compose). */
 function renderStoreLink() {
   const url = window.DMH_CONFIG && window.DMH_CONFIG.mostradorUrl;
   const link = $('#store-link');

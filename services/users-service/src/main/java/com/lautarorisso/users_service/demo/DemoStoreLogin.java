@@ -14,7 +14,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Public demo: "Admin" signs in as the store, Mostrador, whose wallet receives the sales. The store's user and
+ * Public demo: "Admin" signs in as the store, Tienda, whose wallet receives the sales. The store's user and
  * account are created by the migrations without an identity; the first admin login creates it in Keycloak and links
  * the user and the account to it. Every login sets a fresh random password, so there is no shared secret to leak.
  */
@@ -23,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ConditionalOnProperty(name = "demo.enabled", havingValue = "true")
 public class DemoStoreLogin {
 
-  public static final String STORE_EMAIL = "tienda@mostrador.local";
+  public static final String STORE_EMAIL = "tienda@tienda.local";
 
   private static final SecureRandom RANDOM = new SecureRandom();
 
