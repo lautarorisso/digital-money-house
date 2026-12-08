@@ -37,6 +37,9 @@ spring:
               uri: lb://account-service
               predicates:
                 - Path=/accounts/*/transferences
+    loadbalancer:
+      cache:
+        ttl: 5s
   security:
     oauth2:
       resourceserver:
@@ -45,6 +48,8 @@ spring:
 
 eureka:
   client:
+    # Learn about services that just started within seconds, not the 30 s default.
+    registry-fetch-interval-seconds: 5
     service-url:
       defaultZone: http://service-discovery:8761/eureka
   instance:
