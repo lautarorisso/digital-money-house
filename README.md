@@ -87,7 +87,8 @@ Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el real
 
 La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin dependencias), servida por nginx en [http://localhost:4321](http://localhost:4321). nginx también reenvía `/users-service/**` y `/accounts-service/**` al gateway, así que el navegador habla con un solo origen y no hace falta CORS.
 
-- **Entrar, crear cuenta o probar:** "Usar una billetera de prueba" registra un visitante, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio. Las credenciales quedan en el perfil para volver a entrar.
+- **Sin login:** cada visitante recibe al entrar una billetera de prueba propia. El frontend registra un usuario `@demo.dmh`, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio, y guarda la sesión en el navegador. Registro y login siguen disponibles en la API (Swagger y Postman).
+- **Reinicio cada 6 horas** (`DEMO_MODE=true`): `users-service` borra las billeteras de prueba con sus tarjetas, movimientos, compras e identidad en Keycloak. Los movimientos de otras cuentas que apuntaban a ellas (como las ventas de la tienda) quedan, sin el vínculo, para que los saldos sigan cerrando. Al volver, el visitante recibe una billetera nueva.
 - **Inicio:** saldo, alias y CVU para copiar, últimos movimientos con el saldo que dejó cada uno, y compras recientes.
 - **Actividad, ingresar dinero, transferir, tarjetas, compras y perfil**, cada uno con su sección.
 - **Pagar en Mostrador (`#pagar/{id}`):** la tienda manda al comprador acá. Ve los productos, el total y cuánto le queda; paga o rechaza, y vuelve a la tienda. Si no le alcanza, puede ingresar dinero y volver al mismo pago.

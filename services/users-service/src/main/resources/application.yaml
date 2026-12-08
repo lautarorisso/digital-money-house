@@ -20,6 +20,10 @@ spring:
         jwt:
           jwk-set-uri: http://keycloak:8081/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
 
+demo:
+  # Public demo: wallets created by the frontend (@demo.dmh) are deleted every 6 hours.
+  enabled: ${DEMO_MODE:false}
+
 keycloak:
   base-url: ${KEYCLOAK_BASE_URL}
   realm: ${KEYCLOAK_REALM}
