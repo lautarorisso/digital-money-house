@@ -2,7 +2,8 @@
 // #transferir, #tarjetas, #compras, #perfil and #pagar/<payment id> (where a store sends its buyers).
 
 const API = (window.DMH_CONFIG && window.DMH_CONFIG.apiBase) || '';
-const SESSION_KEY = 'dmh.session';
+const ROLE_KEY = 'dmh.role';
+const sessionKey = () => `dmh.session.${state.role}`;
 const DEMO_KEY = 'dmh.demo';
 const TOPUP_KEY = 'dmh.topupFor';
 const VIEWS = ['inicio', 'actividad', 'ingresar', 'transferir', 'tarjetas', 'compras', 'perfil'];
@@ -10,6 +11,7 @@ const VIEWS = ['inicio', 'actividad', 'ingresar', 'transferir', 'tarjetas', 'com
 const $ = (selector, root = document) => root.querySelector(selector);
 
 const state = {
+  role: 'CUSTOMER', // CUSTOMER: a throwaway wallet per visitor; ADMIN: the store's wallet, where sales arrive
   session: null, // { accessToken, refreshToken, expiresAt }
   user: null,
   account: null,
@@ -81,7 +83,10 @@ const KNOWN_ERRORS = [
   [/Alias is already registered/, 'Ese alias ya lo usa otra cuenta.'],
   [/A card with this number already exists|Card is already associated/, 'Esa tarjeta ya está cargada en una cuenta.'],
   [/Card number must contain/, 'El número de tarjeta tiene que tener entre 12 y 19 dígitos.'],
+  [/Amount must not exceed 999999.99/, 'Podés ingresar hasta $\u00a0999.999,99 por vez.'],
   [/Amount exceeds/, 'El monto supera el límite de la cuenta.'],
+  [/merchant cannot pay itself/, 'La tienda no puede pagarse a sí misma. Pasá a Cliente para pagar.'],
+  [/Demo accounts cannot change/, 'Las cuentas de la demo no pueden cambiar su email.'],
   [/can no longer be paid|can no longer be rejected/, 'Este pago ya no está pendiente.'],
   [/Payment not found/, 'No encontramos ese pago. Puede que el link no sea tuyo.'],
   [/Invalid or expired refresh token/, 'Tu sesión venció. Volvé a entrar.'],
@@ -185,7 +190,7 @@ function saveSession(tokens) {
     refreshToken: tokens.refreshToken,
     expiresAt: Date.now() + (tokens.expiresIn ?? 300) * 1000,
   };
-  store.set(SESSION_KEY, state.session);
+  store.set(sessionKey(), state.session);
   return state.session;
 }
 
@@ -193,7 +198,7 @@ function signOutQuietly() {
   state.session = null;
   state.user = null;
   state.account = null;
-  store.remove(SESSION_KEY);
+  store.remove(sessionKey());
 }
 
 // Toast ---------------------------------------------------------------------
@@ -248,7 +253,7 @@ async function createDemoWallet() {
   store.set(DEMO_KEY, { email, password });
   await login(email, password);
   const card = await api('POST', `/accounts-service/accounts/${state.account.id}/cards`, {
-    body: { cardNumber: `45${randomDigits(14)}`, type: 'DEBIT' },
+    body: { cardNumber: testCardNumber('450799'), type: 'DEBIT' },
   });
   await api('POST', `/accounts-service/accounts/${state.account.id}/deposits`, {
     body: { cardId: card.id, amount: 250000 },
@@ -271,6 +276,11 @@ function ensureWallet() {
         signOutQuietly();
       }
     }
+    if (state.role === 'ADMIN') {
+      saveSession(await request('POST', '/users-service/auth/demo-admin'));
+      await loadMe();
+      return;
+    }
     const demo = store.get(DEMO_KEY);
     if (demo) {
       try {
@@ -286,6 +296,34 @@ function ensureWallet() {
   return preparing;
 }
 
+async function switchRole(role) {
+  if (role === state.role) return;
+  state.role = role;
+  store.set(ROLE_KEY, role);
+  state.session = store.get(sessionKey());
+  state.user = null;
+  state.account = null;
+  renderRole();
+  if (location.hash.startsWith('#pagar/') && role === 'ADMIN') location.hash = '#inicio';
+  else await route();
+}
+
+function renderRole() {
+  const admin = state.role === 'ADMIN';
+  document.querySelectorAll('.seg[data-role]').forEach((button) =>
+    button.setAttribute('aria-pressed', String(button.dataset.role === state.role)));
+  $('#tab-sales').textContent = admin ? 'Ventas' : 'Compras';
+  $('#sales-title').textContent = admin ? 'Ventas' : 'Compras';
+  $('#sales-hint').textContent = admin
+    ? 'Lo que cobró Mostrador con la billetera. Si la tienda reembolsa una venta, el dinero vuelve al comprador.'
+    : 'Lo que pagaste en comercios con tu billetera. Si te reembolsan, el dinero vuelve a tu saldo.';
+  $('#recent-sales-title').textContent = admin ? 'Ventas recientes' : 'Compras recientes';
+  $('#recent-sales-link').textContent = admin ? 'Ver ventas' : 'Ver compras';
+  $('#demo-note').textContent = admin
+    ? 'Es la cuenta de Mostrador: acá entra lo que cobran las ventas y de acá salen los reembolsos. La comparten todos los que prueban la demo.'
+    : 'Es una billetera de prueba: el saldo es ficticio y todo se borra cada 6 horas. Después te damos una nueva, otra vez con $\u00a0250.000.';
+}
+
 function showPrepareError(error) {
   showPanel('preparando');
   $('#preparing-text').textContent = `No pudimos preparar tu billetera. ${error.message}`;
@@ -296,7 +334,7 @@ function showPrepareError(error) {
 
 function renderChrome() {
   const signedIn = Boolean(state.session && state.account);
-  $('#who').hidden = !signedIn;
+  $('#who-name').hidden = !signedIn;
   $('#tabs').hidden = !signedIn;
   if (signedIn) {
     $('#who-name').textContent = `${state.user?.nombre ?? ''} ${state.user?.apellido ?? ''}`.trim();
@@ -328,9 +366,15 @@ function showPanel(name) {
 async function route() {
   const hash = location.hash.replace(/^#/, '');
   const payment = hash.match(/^pagar\/([0-9a-f-]{36})$/i);
+  if (payment && state.role === 'ADMIN') {
+    await switchRole('CUSTOMER'); // a store does not pay itself: buyers are customers
+    return;
+  }
   if (!state.session || !state.account) {
     showPanel('preparando');
-    $('#preparing-text').textContent = 'Preparando tu billetera de prueba…';
+    $('#preparing-text').textContent = state.role === 'ADMIN'
+      ? 'Entrando a la billetera de la tienda…'
+      : 'Preparando tu billetera de prueba…';
     try {
       await ensureWallet();
     } catch (error) {
@@ -351,7 +395,7 @@ async function route() {
     ingresar: loadDeposit,
     transferir: loadTransfer,
     tarjetas: loadCards,
-    compras: () => loadPurchases('#purchases'),
+    compras: () => loadPurchases('#purchases', 50),
     perfil: loadProfile,
   };
   try {
@@ -380,13 +424,9 @@ function ledgerHtml(items, emptyText) {
 
 async function loadHome() {
   await refreshAccount();
-  const [recent, purchases] = await Promise.all([
-    api('GET', `/accounts-service/accounts/${state.account.id}/transactions`),
-    api('GET', `/accounts-service/accounts/${state.account.id}/purchases`),
-  ]);
+  const recent = await api('GET', `/accounts-service/accounts/${state.account.id}/transactions`);
   $('#recent').innerHTML = ledgerHtml(recent, 'Todavía no hay movimientos. Empezá ingresando dinero desde una tarjeta.');
-  $('#recent-purchases').innerHTML = purchasesHtml(purchases.slice(0, 2),
-    'Cuando pagues en Mostrador con tu billetera, tus compras aparecen acá.');
+  await loadPurchases('#recent-purchases', 2);
 }
 
 function isoDate(date) {
@@ -419,7 +459,8 @@ async function loadDeposit() {
   box.innerHTML = cards.length
     ? legend + cards.map((c, i) => `
         <label><input type="radio" name="cardId" value="${c.id}" ${i === 0 ? 'checked' : ''} required />
-          ${c.type === 'CREDIT' ? 'Crédito' : 'Débito'} terminada en ${escapeHtml(c.lastDigits ?? '')}</label>`).join('')
+          ${escapeHtml(c.brand ?? 'Tarjeta')} ${c.type === 'CREDIT' ? 'crédito' : 'débito'} terminada en ${escapeHtml(c.lastDigits ?? '')}
+          <small>${escapeHtml(c.bank ?? '')}</small></label>`).join('')
     : `${legend}<p class="hint">No tenés tarjetas. <a href="#tarjetas">Agregá una</a> para ingresar dinero.</p>`;
   $('#deposit button[type=submit]').disabled = !cards.length;
 }
@@ -460,13 +501,96 @@ async function transfer(form) {
 
 // Cards -----------------------------------------------------------------------
 
+/** Demo BINs, the same table as the API's CardIssuer: invented banks, only for trying the wallet out. */
+const DEMO_BANKS = {
+  450799: 'Banco Galicia',
+  454631: 'Banco Santander',
+  451761: 'Banco Nación',
+  476520: 'BBVA',
+  530107: 'Banco Macro',
+  517562: 'Banco Ciudad',
+  545454: 'Banco Patagonia',
+  589562: 'Naranja X',
+  589657: 'Banco Credicoop',
+  377798: 'American Express',
+};
+
+function cardBrand(digits) {
+  const n = (length) => Number(digits.slice(0, length));
+  if (digits.startsWith('589562')) return 'Naranja';
+  if (digits.startsWith('589657') || (digits.length >= 6 && n(6) >= 604201 && n(6) <= 604400)) return 'Cabal';
+  if (/^3[47]/.test(digits)) return 'American Express';
+  if (digits.startsWith('4')) return 'Visa';
+  if ((digits.length >= 2 && n(2) >= 51 && n(2) <= 55) || (digits.length >= 4 && n(4) >= 2221 && n(4) <= 2720)) return 'Mastercard';
+  if (digits.startsWith('50') || (digits.length >= 2 && n(2) >= 56 && n(2) <= 69)) return 'Maestro';
+  return null;
+}
+
+const cardLength = (brand) => (brand === 'American Express' ? 15 : 16);
+
+/** Groups like the card itself: 4-4-4-4, or 4-6-5 for American Express. */
+function formatCardNumber(digits) {
+  const groups = cardBrand(digits) === 'American Express' ? [4, 6, 5] : [4, 4, 4, 4, 3];
+  const parts = [];
+  let i = 0;
+  for (const size of groups) {
+    if (i >= digits.length) break;
+    parts.push(digits.slice(i, i + size));
+    i += size;
+  }
+  return parts.join(' ');
+}
+
+function luhnValid(digits) {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+  }
+  return digits.length > 0 && sum % 10 === 0;
+}
+
+/** A number that passes the Luhn check, for trying the wallet out with one of the demo banks. */
+function testCardNumber(bin) {
+  const length = cardLength(cardBrand(bin));
+  let digits = bin + randomDigits(length - bin.length - 1);
+  for (let check = 0; check < 10; check += 1) {
+    if (luhnValid(digits + check)) return digits + check;
+  }
+  return digits + '0';
+}
+
+function describeCard(digits) {
+  const brand = cardBrand(digits);
+  const bank = digits.length >= 6 ? DEMO_BANKS[digits.slice(0, 6)] : null;
+  if (!digits.length) return 'Escribí el número: detectamos la marca y el banco.';
+  if (!brand) return 'No reconocemos la marca de esta tarjeta.';
+  return [brand, bank ?? (digits.length >= 6 ? 'banco no reconocido' : null)].filter(Boolean).join(' · ');
+}
+
+function onCardInput(input) {
+  const digits = input.value.replace(/\D/g, '').slice(0, 19);
+  const brand = cardBrand(digits);
+  const max = brand ? cardLength(brand) : 19;
+  const clipped = digits.slice(0, max);
+  input.value = formatCardNumber(clipped);
+  $('#card-detected').textContent = describeCard(clipped);
+  const complete = clipped.length === max || (!brand && clipped.length >= 12);
+  input.setCustomValidity(complete && !luhnValid(clipped) ? 'El número no es válido: revisá los dígitos.' : '');
+}
+
 async function loadCards() {
   const cards = await api('GET', `/accounts-service/cards/accounts/${state.account.id}/cards`);
   $('#cards').innerHTML = cards.length
     ? cards.map((c) => `
       <li>
+        <span class="issuer">${escapeHtml(c.bank ?? 'Banco no reconocido')}</span>
         <span class="number">•••• ${escapeHtml(c.lastDigits ?? '')}</span>
-        <span class="row">${c.type === 'CREDIT' ? 'Crédito' : 'Débito'}
+        <span class="row">${escapeHtml(c.brand ?? 'Tarjeta')} ${c.type === 'CREDIT' ? 'crédito' : 'débito'}
           <button type="button" class="quiet danger" data-remove-card="${c.id}">Quitar</button></span>
       </li>`).join('')
     : '<li class="empty">Todavía no cargaste tarjetas.</li>';
@@ -478,6 +602,7 @@ async function addCard(form) {
     body: { cardNumber: String(data.get('cardNumber')).replace(/\s+/g, ''), type: data.get('type') },
   });
   form.reset();
+  $('#card-detected').textContent = describeCard('');
   await loadCards();
   notify('Agregaste la tarjeta.');
 }
@@ -499,12 +624,12 @@ const PURCHASE_STATE = {
   PENDING: 'Pendiente',
 };
 
-function purchasesHtml(purchases, emptyText) {
+function purchasesHtml(purchases, emptyText, asSeller = false) {
   if (!purchases.length) return `<li class="empty">${emptyText}</li>`;
   return purchases.map((p) => `
     <li class="purchase">
       <header>
-        <h3>${escapeHtml(p.merchantName)} · ${escapeHtml(p.description)}</h3>
+        <h3>${asSeller ? 'Venta' : escapeHtml(p.merchantName)} · ${escapeHtml(p.description)}</h3>
         <span class="total">${formatMoney(p.amount)}</span>
       </header>
       <ul>${p.items.map((i) => `<li>${i.quantity} × ${escapeHtml(i.title)}</li>`).join('')}</ul>
@@ -516,9 +641,13 @@ function purchasesHtml(purchases, emptyText) {
     </li>`).join('');
 }
 
-async function loadPurchases(selector) {
-  const purchases = await api('GET', `/accounts-service/accounts/${state.account.id}/purchases`);
-  $(selector).innerHTML = purchasesHtml(purchases, 'Todavía no compraste en comercios con tu billetera.');
+/** Customers see what they bought; the store's admin sees what it sold. */
+async function loadPurchases(selector, limit) {
+  const admin = state.role === 'ADMIN';
+  const list = await api('GET', `/accounts-service/accounts/${state.account.id}/${admin ? 'sales' : 'purchases'}`);
+  $(selector).innerHTML = purchasesHtml(list.slice(0, limit), admin
+    ? 'Todavía no hay ventas. Comprá algo en Mostrador como cliente y pagalo con la billetera.'
+    : 'Cuando pagues en Mostrador con tu billetera, tus compras aparecen acá.', admin);
 }
 
 // Profile -------------------------------------------------------------------
@@ -530,7 +659,7 @@ async function loadProfile() {
     form[field].value = state.user[field] ?? '';
   });
   // The demo reset finds throwaway wallets by their email, so it stays fixed.
-  form.email.readOnly = String(state.user.email).endsWith('@demo.dmh');
+  form.email.readOnly = String(state.user.email).endsWith('@demo.dmh') || state.role === 'ADMIN';
   $('#alias-form').alias.value = state.account.alias;
 }
 
@@ -698,6 +827,15 @@ function bind() {
     const button = e.target.closest('[data-destination]');
     if (button) $('#transfer').destination.value = button.dataset.destination;
   });
+  $('#new-card').cardNumber.addEventListener('input', (e) => onCardInput(e.target));
+  $('#test-card').addEventListener('click', () => {
+    const bins = Object.keys(DEMO_BANKS);
+    const input = $('#new-card').cardNumber;
+    input.value = testCardNumber(bins[Math.floor(Math.random() * bins.length)]);
+    onCardInput(input);
+  });
+  document.querySelectorAll('.seg[data-role]').forEach((button) =>
+    button.addEventListener('click', () => switchRole(button.dataset.role).catch(fail)));
   $('#new-card').addEventListener('submit', (e) => {
     e.preventDefault();
     busy(e.target, () => addCard(e.target));
@@ -727,7 +865,9 @@ function bind() {
 
 function start() {
   bind();
-  state.session = store.get(SESSION_KEY);
+  state.role = store.get(ROLE_KEY) === 'ADMIN' ? 'ADMIN' : 'CUSTOMER';
+  state.session = store.get(sessionKey());
+  renderRole();
   route();
 }
 

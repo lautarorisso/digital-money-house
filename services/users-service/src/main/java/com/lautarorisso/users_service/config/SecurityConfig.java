@@ -45,7 +45,7 @@ public class SecurityConfig {
     http
         .csrf(csrf -> csrf.disable())
         .authorizeHttpRequests(auth -> auth
-            .requestMatchers(HttpMethod.POST, "/users/register", "/auth/login", "/auth/refresh", "/user/logout").permitAll()
+            .requestMatchers(HttpMethod.POST, "/users/register", "/auth/login", "/auth/refresh", "/auth/demo-admin", "/user/logout").permitAll()
             .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
             .requestMatchers("/error").permitAll()
             .anyRequest().authenticated())

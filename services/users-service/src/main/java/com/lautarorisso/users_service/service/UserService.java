@@ -111,6 +111,12 @@ public class UserService {
         && request.email() == null && request.telefono() == null && request.password() == null) {
       throw new ValidationException("At least one user field is required");
     }
+    boolean demoAccount = user.getEmail().endsWith("@demo.dmh") || "tienda@mostrador.local".equals(user.getEmail());
+    if (demoAccount && ((request.email() != null && !request.email().equals(user.getEmail()))
+        || request.password() != null)) {
+      // The demo finds these accounts by email and manages their passwords itself.
+      throw new ValidationException("Demo accounts cannot change their email or password");
+    }
     if (request.email() != null && !request.email().equals(user.getEmail())
         && userRepository.existsByEmail(request.email())) {
       throw new ValidationException("Email is already registered");

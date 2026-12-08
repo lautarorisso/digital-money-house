@@ -143,6 +143,23 @@ public class KeycloakClient {
     return "Invalid registration data";
   }
 
+  /** The Keycloak id of the user with this exact email, if any. */
+  public java.util.Optional<String> findUserIdByEmail(String token, String email) {
+    try {
+      JsonNode users = restClient.get()
+          .uri(baseUrl + "/admin/realms/" + realm + "/users?exact=true&email={email}", email)
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+          .retrieve()
+          .body(JsonNode.class);
+      if (users == null || !users.isArray() || users.isEmpty()) {
+        return java.util.Optional.empty();
+      }
+      return java.util.Optional.of(users.get(0).path("id").asText());
+    } catch (HttpClientErrorException | HttpServerErrorException | ResourceAccessException e) {
+      throw new ServiceUnavailableException("Identity provider failed during user lookup", e);
+    }
+  }
+
   public void deleteUser(String token, String userId) {
     try {
       restClient.delete()

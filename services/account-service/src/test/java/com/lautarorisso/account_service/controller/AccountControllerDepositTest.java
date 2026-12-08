@@ -171,7 +171,7 @@ class AccountControllerDepositTest {
 
   @Test
   void depositsRetainsAmountValidation() throws Exception {
-    for (String amount : new String[]{"0", "-10", "0.001", "10000000000"}) {
+    for (String amount : new String[]{"0", "-10", "0.001", "10000000000", "1000000", "1000000.00"}) {
       mvc.perform(post("/accounts/1/deposits").contentType(MediaType.APPLICATION_JSON)
           .content("{\"cardId\":2,\"amount\":" + amount + "}"))
           .andExpect(status().isBadRequest());

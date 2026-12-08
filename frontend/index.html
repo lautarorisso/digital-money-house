@@ -20,9 +20,13 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15 16 5l12 10v12H4z" /><path class="door" d="M13 27v-7h6v7" /></svg>
       <span>Digital Money House</span>
     </a>
-    <div class="who" id="who" hidden>
+    <div class="who" id="who">
       <span id="who-name"></span>
-      <span class="demo-tag">Billetera de prueba</span>
+      <span class="role-switch" role="group" aria-label="Entrar como">
+        <span class="role-label">Entrar como</span>
+        <button type="button" class="seg" data-role="CUSTOMER" aria-pressed="true">Cliente</button>
+        <button type="button" class="seg" data-role="ADMIN" aria-pressed="false">Admin</button>
+      </span>
     </div>
   </header>
 
@@ -32,7 +36,7 @@
     <a href="#ingresar" data-view="ingresar">Ingresar dinero</a>
     <a href="#transferir" data-view="transferir">Transferir</a>
     <a href="#tarjetas" data-view="tarjetas">Tarjetas</a>
-    <a href="#compras" data-view="compras">Compras</a>
+    <a href="#compras" data-view="compras" id="tab-sales">Compras</a>
     <a href="#perfil" data-view="perfil">Perfil</a>
   </nav>
 
@@ -62,7 +66,7 @@
         <section data-panel="inicio" hidden>
           <header class="section-head"><h2>Últimos movimientos</h2><a href="#actividad">Ver toda la actividad</a></header>
           <ol class="ledger" id="recent"></ol>
-          <header class="section-head"><h2>Compras recientes</h2><a href="#compras">Ver compras</a></header>
+          <header class="section-head"><h2 id="recent-sales-title">Compras recientes</h2><a href="#compras" id="recent-sales-link">Ver compras</a></header>
           <ol class="purchases" id="recent-purchases"></ol>
         </section>
 
@@ -93,7 +97,8 @@
           <header class="section-head"><h2>Ingresar dinero</h2></header>
           <form id="deposit" class="form narrow">
             <fieldset class="choice" id="deposit-cards"><legend>Desde qué tarjeta</legend></fieldset>
-            <label>Monto (ARS) <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required /></label>
+            <label>Monto (ARS) <input name="amount" type="number" min="0.01" max="999999.99" step="0.01" inputmode="decimal" required />
+              <small>Hasta $&nbsp;999.999,99 por ingreso.</small></label>
             <button type="submit" class="primary">Ingresar</button>
           </form>
         </section>
@@ -113,7 +118,10 @@
           <ul class="cards" id="cards"></ul>
           <form id="new-card" class="form narrow">
             <h3>Agregar tarjeta</h3>
-            <label>Número <input name="cardNumber" inputmode="numeric" pattern="[0-9 ]{12,23}" required autocomplete="cc-number" /></label>
+            <label>Número <input name="cardNumber" inputmode="numeric" pattern="[0-9 ]{12,23}" required autocomplete="cc-number" placeholder="0000 0000 0000 0000" />
+              <small id="card-detected" aria-live="polite">Escribí el número: detectamos la marca y el banco.</small></label>
+            <button type="button" class="quiet test-card" id="test-card">Usar un número de prueba</button>
+            <p class="hint">Los bancos salen de una tabla de prueba (BIN 450799 Galicia, 530107 Macro, 589562 Naranja X…), no de una base real.</p>
             <fieldset class="choice inline">
               <legend>Tipo</legend>
               <label><input type="radio" name="type" value="DEBIT" checked /> Débito</label>
@@ -124,8 +132,8 @@
         </section>
 
         <section data-panel="compras" hidden>
-          <header class="section-head"><h2>Compras</h2></header>
-          <p class="hint">Lo que pagaste en comercios con tu billetera. Si te reembolsan, el dinero vuelve a tu saldo.</p>
+          <header class="section-head"><h2 id="sales-title">Compras</h2></header>
+          <p class="hint" id="sales-hint"></p>
           <ol class="purchases" id="purchases"></ol>
         </section>
 
@@ -148,7 +156,7 @@
               <small>Así te encuentran para transferirte. Tiene que ser único.</small></label>
             <button type="submit" class="secondary">Cambiar alias</button>
           </form>
-          <p class="demo-note">Es una billetera de prueba: el saldo es ficticio y todo se borra cada 6 horas. Después te damos una nueva, otra vez con $&nbsp;250.000.</p>
+          <p class="demo-note" id="demo-note"></p>
         </section>
       </div>
     </div>

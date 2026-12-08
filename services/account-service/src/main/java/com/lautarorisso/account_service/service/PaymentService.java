@@ -235,6 +235,27 @@ public class PaymentService {
         .toList();
   }
 
+  /** Wallet side: the sales of a merchant account, for whoever owns it (in the demo, the store's admin). */
+  @Transactional(readOnly = true)
+  public List<PaymentResponse> salesOfAccount(String subject, Long accountId) {
+    AccountEntity account = accounts.findById(accountId)
+        .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
+    if (!subject.equals(account.getOwnerSub())) {
+      throw new ForbiddenException("You do not have access to this account");
+    }
+    Merchant merchant = properties.merchants().stream()
+        .filter(m -> account.getAlias().equals(m.accountAlias()))
+        .findFirst().orElse(null);
+    if (merchant == null) {
+      return List.of();
+    }
+    LocalDateTime now = now();
+    return payments.findByMerchantCodeAndStatusInOrderByCreatedAtDesc(merchant.code(),
+            List.of(PaymentStatus.APPROVED, PaymentStatus.REFUNDED), PageRequest.of(0, 50)).stream()
+        .map(p -> toResponse(p, now))
+        .toList();
+  }
+
   /** Merchant side: its account and latest paid or refunded sales. */
   @Transactional(readOnly = true)
   public MerchantSalesResponse sales(String clientId) {
