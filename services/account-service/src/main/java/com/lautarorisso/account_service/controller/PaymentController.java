@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Pagos a comercios", description = "Cobros de comercios (como Mostrador) que se pagan con la billetera")
+@Tag(name = "Pagos a comercios", description = "Cobros de comercios (como la Tienda) que se pagan con la billetera")
 @SecurityRequirement(name = "bearerAuth")
 @ApiResponse(responseCode = "400", description = "Solicitud inválida")
 @ApiResponse(responseCode = "401", description = "JWT ausente o inválido")
@@ -93,7 +93,7 @@ public class PaymentController {
   }
 
   @Operation(summary = "Ventas cobradas en una cuenta de comercio",
-      description = "Para el dueño de la cuenta de un comercio (en la demo, el admin de Mostrador). Vacío para otras cuentas")
+      description = "Para el dueño de la cuenta de un comercio (en la demo, el admin de la Tienda). Vacío para otras cuentas")
   @GetMapping("/accounts/{id}/sales")
   public List<PaymentResponse> sales(@AuthenticationPrincipal Jwt jwt, @PathVariable("id") Long id) {
     return paymentService.salesOfAccount(jwt.getSubject(), id);

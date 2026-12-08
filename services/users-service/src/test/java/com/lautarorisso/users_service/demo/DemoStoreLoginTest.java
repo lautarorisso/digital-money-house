@@ -57,7 +57,7 @@ class DemoStoreLoginTest {
     assertEquals(tokens, storeLogin.login());
 
     assertEquals("kc-store-1", jdbc.queryForObject(
-        "SELECT owner_sub FROM accounts WHERE alias = 'mostrador.tienda.online'", String.class));
+        "SELECT owner_sub FROM accounts WHERE alias = 'tienda.online.demo'", String.class));
     assertEquals("kc-store-1", jdbc.queryForObject(
         "SELECT keycloak_sub FROM users WHERE email = ?", String.class, DemoStoreLogin.STORE_EMAIL));
 

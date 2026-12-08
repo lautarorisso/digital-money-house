@@ -140,7 +140,7 @@ services:
     ports:
       - "${FRONTEND_PORT:-4321}:80"
     environment:
-      MOSTRADOR_URL: ${MOSTRADOR_URL:-http://localhost:8080}
+      MOSTRADOR_URL: ${MOSTRADOR_URL:-http://localhost:8090}
     depends_on:
       - api-gateway
 

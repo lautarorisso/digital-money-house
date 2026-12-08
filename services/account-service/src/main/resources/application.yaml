@@ -23,9 +23,9 @@ dmh:
   checkout-url: ${DMH_CHECKOUT_URL:http://localhost:4321/#pagar/}
   merchants:
     - code: mostrador
-      name: Mostrador
+      name: Tienda
       client-id: ${MOSTRADOR_CLIENT_ID:mostrador}
-      account-alias: mostrador.tienda.online
+      account-alias: tienda.online.demo
       webhook-url: ${MOSTRADOR_WEBHOOK_URL:}
       webhook-secret: ${MOSTRADOR_WEBHOOK_SECRET:}
 

@@ -32,7 +32,7 @@ class AccountServiceTest {
   private static final com.lautarorisso.account_service.config.DmhProperties MERCHANTS =
       new com.lautarorisso.account_service.config.DmhProperties(null, java.util.List.of(
           new com.lautarorisso.account_service.config.DmhProperties.Merchant(
-              "mostrador", "Mostrador", "mostrador", "mostrador.tienda.online", null, null)));
+              "mostrador", "Tienda", "mostrador", "tienda.online.demo", null, null)));
 
   @BeforeEach
   void setUp() {
@@ -152,15 +152,15 @@ class AccountServiceTest {
 
   @Test
   void theStoresSettlementAliasNeverMovesAndCannotBeTaken() {
-    AccountEntity store = new AccountEntity(1L, "0000003100000000000001", "mostrador.tienda.online", "store-sub");
+    AccountEntity store = new AccountEntity(1L, "0000003100000000000001", "tienda.online.demo", "store-sub");
     when(accountRepository.findById(9L)).thenReturn(Optional.of(store));
     assertThrows(ValidationException.class, () -> accountService.updateAlias(9L, "store-sub", "otro.alias.x"));
-    assertEquals("mostrador.tienda.online", store.getAlias());
+    assertEquals("tienda.online.demo", store.getAlias());
 
     AccountEntity other = new AccountEntity(2L, "0000003100000000000002", "farol.trigo.ancla", "user-sub");
     when(accountRepository.findById(4L)).thenReturn(Optional.of(other));
     assertThrows(ValidationException.class,
-        () -> accountService.updateAlias(4L, "user-sub", "mostrador.tienda.online"));
+        () -> accountService.updateAlias(4L, "user-sub", "tienda.online.demo"));
     verify(accountRepository, never()).saveAndFlush(any());
   }
 }

@@ -6,8 +6,8 @@ import java.util.List;
 
 @Schema(description = "Cuenta del comercio y sus últimas ventas")
 public record MerchantSalesResponse(
-    @Schema(example = "Mostrador") String merchantName,
-    @Schema(example = "mostrador.tienda.online") String alias,
+    @Schema(example = "Tienda") String merchantName,
+    @Schema(example = "tienda.online.demo") String alias,
     @Schema(example = "0000003100000000000001") String cvu,
     @Schema(example = "183996.00") BigDecimal balance,
     List<PaymentResponse> payments) {

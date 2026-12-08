@@ -18,7 +18,7 @@ public class DemoController {
   private final DemoStoreLogin storeLogin;
 
   @Operation(summary = "Entrar como la tienda (demo)",
-      description = "Inicia sesión como Mostrador, la tienda cuyas ventas entran a esta billetera. Sin credenciales")
+      description = "Inicia sesión como la Tienda, el comercio cuyas ventas entran a esta billetera. Sin credenciales")
   @ApiResponse(responseCode = "200", description = "Sesión iniciada")
   @PostMapping("/auth/demo-admin")
   public LoginResponse demoAdmin() {
