@@ -139,6 +139,8 @@ services:
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-4321}:80"
+    environment:
+      MOSTRADOR_URL: ${MOSTRADOR_URL:-http://localhost:8080}
     depends_on:
       - api-gateway
 

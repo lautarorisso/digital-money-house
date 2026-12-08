@@ -907,8 +907,18 @@ function bind() {
   });
 }
 
+/** "Ir a Mostrador": opens the store in another tab. The address comes from config.js (MOSTRADOR_URL in compose). */
+function renderStoreLink() {
+  const url = window.DMH_CONFIG && window.DMH_CONFIG.mostradorUrl;
+  const link = $('#store-link');
+  if (!url) return;
+  link.href = url;
+  link.hidden = false;
+}
+
 function start() {
   bind();
+  renderStoreLink();
   state.role = store.get(ROLE_KEY) === 'ADMIN' ? 'ADMIN' : 'CUSTOMER';
   sessions.CUSTOMER = store.get(sessionKey('CUSTOMER'));
   sessions.ADMIN = store.get(sessionKey('ADMIN'));
