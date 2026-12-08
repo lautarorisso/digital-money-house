@@ -3,7 +3,7 @@
 
 const API = (window.DMH_CONFIG && window.DMH_CONFIG.apiBase) || '';
 const ROLE_KEY = 'dmh.role';
-const sessionKey = () => `dmh.session.${state.role}`;
+const sessionKey = (role) => `dmh.session.${role}`;
 const DEMO_KEY = 'dmh.demo';
 const TOPUP_KEY = 'dmh.topupFor';
 const VIEWS = ['inicio', 'actividad', 'ingresar', 'transferir', 'tarjetas', 'compras', 'perfil'];
@@ -12,7 +12,6 @@ const $ = (selector, root = document) => root.querySelector(selector);
 
 const state = {
   role: 'CUSTOMER', // CUSTOMER: a throwaway wallet per visitor; ADMIN: the store's wallet, where sales arrive
-  session: null, // { accessToken, refreshToken, expiresAt }
   user: null,
   account: null,
 };
@@ -85,6 +84,8 @@ const KNOWN_ERRORS = [
   [/Card number must contain/, 'El número de tarjeta tiene que tener entre 12 y 19 dígitos.'],
   [/Amount must not exceed 999999.99/, 'Podés ingresar hasta $\u00a0999.999,99 por vez.'],
   [/Amount exceeds/, 'El monto supera el límite de la cuenta.'],
+  [/Merchant accounts only send money as refunds/, 'La cuenta de la tienda no transfiere: su saldo respalda los reembolsos.'],
+  [/merchant account's alias cannot change/, 'El alias de la tienda no se puede cambiar: así la encuentran los pagos.'],
   [/merchant cannot pay itself/, 'La tienda no puede pagarse a sí misma. Pasá a Cliente para pagar.'],
   [/Demo accounts cannot change/, 'Las cuentas de la demo no pueden cambiar su email.'],
   [/can no longer be paid|can no longer be rejected/, 'Este pago ya no está pendiente.'],
@@ -152,53 +153,63 @@ function safeJson(text) {
   }
 }
 
-let refreshing = null;
-async function refreshSession() {
-  if (!state.session?.refreshToken) throw new ApiError(401, ERRORS_BY_STATUS[401]);
-  refreshing ??= request('POST', '/users-service/auth/refresh', { token: state.session.refreshToken })
-    .then(saveSession)
-    .finally(() => (refreshing = null));
-  return refreshing;
+/*
+ * Each role has its own session, and every asynchronous step names the role it works for. A response that arrives
+ * after the visitor switched roles is stored in the slot of the role that asked for it, and never touches what is on
+ * screen for the other role.
+ */
+const sessions = { CUSTOMER: null, ADMIN: null };
+const refreshing = {};
+
+function refreshSession(role) {
+  const session = sessions[role];
+  if (!session?.refreshToken) return Promise.reject(new ApiError(401, ERRORS_BY_STATUS[401]));
+  refreshing[role] ??= request('POST', '/users-service/auth/refresh', { token: session.refreshToken })
+    .then((tokens) => saveSession(tokens, role))
+    .finally(() => (refreshing[role] = null));
+  return refreshing[role];
 }
 
-/** Authenticated call: renews the access token before it expires, and once more if the API says it expired. */
+/** When a role's session cannot be renewed: start that role over, unless its wallet is already being prepared. */
+async function recover(role, error) {
+  forgetSession(role);
+  if (preparing[role]) throw error;
+  await ensureWallet(role);
+}
+
+/** Authenticated call as `options.role` (default: the role on screen); renews the token before it expires. */
 async function api(method, path, options = {}) {
-  if (!state.session) throw new ApiError(401, ERRORS_BY_STATUS[401]);
-  if (Date.now() > state.session.expiresAt - 20_000) {
-    await refreshSession().catch(async (e) => {
-      signOutQuietly();
-      if (preparing) throw e; // already preparing a wallet: let that attempt decide
-      await ensureWallet();
-    });
+  const role = options.role ?? state.role;
+  if (!sessions[role]) throw new ApiError(401, ERRORS_BY_STATUS[401]);
+  if (Date.now() > sessions[role].expiresAt - 20_000) {
+    await refreshSession(role).catch((e) => recover(role, e));
   }
   try {
-    return await request(method, path, { ...options, token: state.session?.accessToken });
+    return await request(method, path, { ...options, token: sessions[role]?.accessToken });
   } catch (error) {
-    if (error.status !== 401 || !state.session) throw error;
-    await refreshSession().catch(async (e) => {
-      signOutQuietly();
-      if (preparing) throw e;
-      await ensureWallet();
-    });
-    return request(method, path, { ...options, token: state.session.accessToken });
+    if (error.status !== 401 || !sessions[role]) throw error;
+    await refreshSession(role).catch((e) => recover(role, e));
+    return request(method, path, { ...options, token: sessions[role]?.accessToken });
   }
 }
 
-function saveSession(tokens) {
-  state.session = {
+function saveSession(tokens, role) {
+  sessions[role] = {
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
     expiresAt: Date.now() + (tokens.expiresIn ?? 300) * 1000,
   };
-  store.set(sessionKey(), state.session);
-  return state.session;
+  store.set(sessionKey(role), sessions[role]);
+  return sessions[role];
 }
 
-function signOutQuietly() {
-  state.session = null;
-  state.user = null;
-  state.account = null;
-  store.remove(sessionKey());
+function forgetSession(role) {
+  sessions[role] = null;
+  store.remove(sessionKey(role));
+  if (role === state.role) {
+    state.user = null;
+    state.account = null;
+  }
 }
 
 // Toast ---------------------------------------------------------------------
@@ -217,24 +228,32 @@ const fail = (error) => notify(error.message, 'error');
 
 // Session -------------------------------------------------------------------
 
-async function login(email, password) {
-  saveSession(await request('POST', '/users-service/auth/login', { body: { email, password } }));
-  await loadMe();
+async function login(email, password, role) {
+  saveSession(await request('POST', '/users-service/auth/login', { body: { email, password } }), role);
+  return loadMe(role);
 }
 
-async function loadMe() {
+/** Loads a role's user and account; shows them only if that role is still the one on screen. */
+async function loadMe(role) {
   const [user, account] = await Promise.all([
-    api('GET', '/users-service/users/me'),
-    api('GET', '/accounts-service/accounts/me'),
+    api('GET', '/users-service/users/me', { role }),
+    api('GET', '/accounts-service/accounts/me', { role }),
   ]);
-  state.user = user;
-  state.account = account;
-  renderChrome();
+  if (role === state.role) {
+    state.user = user;
+    state.account = account;
+    renderChrome();
+  }
+  return account;
 }
 
 async function refreshAccount() {
-  state.account = await api('GET', '/accounts-service/accounts/me');
-  renderBalance();
+  const role = state.role;
+  const account = await api('GET', '/accounts-service/accounts/me', { role });
+  if (role === state.role) {
+    state.account = account;
+    renderBalance();
+  }
 }
 
 function randomDigits(length) {
@@ -244,6 +263,7 @@ function randomDigits(length) {
 
 /** A throwaway wallet: registers a visitor, signs in, adds a card and loads $250.000 from it. Deleted every 6 h. */
 async function createDemoWallet() {
+  const role = 'CUSTOMER';
   const id = randomDigits(8);
   const email = `visitante.${id}@demo.dmh`;
   const password = `Demo-${randomDigits(6)}-${randomDigits(4)}`;
@@ -251,56 +271,56 @@ async function createDemoWallet() {
     body: { nombre: 'Visitante', apellido: `Demo ${id.slice(-4)}`, dni: Number(id), email, password },
   });
   store.set(DEMO_KEY, { email, password });
-  await login(email, password);
-  const card = await api('POST', `/accounts-service/accounts/${state.account.id}/cards`, {
-    body: { cardNumber: testCardNumber('450799'), type: 'DEBIT' },
+  const account = await login(email, password, role);
+  const card = await api('POST', `/accounts-service/accounts/${account.id}/cards`, {
+    role, body: { cardNumber: testCardNumber('450799'), type: 'DEBIT' },
   });
-  await api('POST', `/accounts-service/accounts/${state.account.id}/deposits`, {
-    body: { cardId: card.id, amount: 250000 },
+  await api('POST', `/accounts-service/accounts/${account.id}/deposits`, {
+    role, body: { cardId: card.id, amount: 250000 },
   });
-  await refreshAccount();
+  await loadMe(role);
 }
 
 /**
  * Every visitor gets a wallet without signing in: the saved session if it still works, else the same demo
- * credentials again, else (after the 6-hour reset deleted it) a brand-new wallet.
+ * credentials again, else (after the 6-hour reset deleted it) a brand-new wallet. Admin is the store's wallet.
+ * One preparation per role, so switching roles mid-way never mixes them.
  */
-let preparing = null;
-function ensureWallet() {
-  preparing ??= (async () => {
-    if (state.session) {
+const preparing = {};
+function ensureWallet(role = state.role) {
+  preparing[role] ??= (async () => {
+    if (sessions[role]) {
       try {
-        await loadMe();
+        await loadMe(role);
         return;
       } catch {
-        signOutQuietly();
+        forgetSession(role);
       }
     }
-    if (state.role === 'ADMIN') {
-      saveSession(await request('POST', '/users-service/auth/demo-admin'));
-      await loadMe();
+    if (role === 'ADMIN') {
+      saveSession(await request('POST', '/users-service/auth/demo-admin'), role);
+      await loadMe(role);
       return;
     }
     const demo = store.get(DEMO_KEY);
     if (demo) {
       try {
-        await login(demo.email, demo.password);
+        await login(demo.email, demo.password, role);
         return;
       } catch {
-        signOutQuietly();
+        forgetSession(role);
         store.remove(DEMO_KEY);
       }
     }
     await createDemoWallet();
-  })().finally(() => (preparing = null));
-  return preparing;
+  })().finally(() => (preparing[role] = null));
+  return preparing[role];
 }
 
 async function switchRole(role) {
   if (role === state.role) return;
   state.role = role;
   store.set(ROLE_KEY, role);
-  state.session = store.get(sessionKey());
   state.user = null;
   state.account = null;
   renderRole();
@@ -313,6 +333,9 @@ function renderRole() {
   document.querySelectorAll('.seg[data-role]').forEach((button) =>
     button.setAttribute('aria-pressed', String(button.dataset.role === state.role)));
   $('#tab-sales').textContent = admin ? 'Ventas' : 'Compras';
+  // The store's balance backs its refunds: it receives money and pays refunds, but does not transfer.
+  document.querySelectorAll('a[href="#transferir"]').forEach((link) => (link.hidden = admin));
+  $('#alias-form').hidden = admin;
   $('#sales-title').textContent = admin ? 'Ventas' : 'Compras';
   $('#sales-hint').textContent = admin
     ? 'Lo que cobró Mostrador con la billetera. Si la tienda reembolsa una venta, el dinero vuelve al comprador.'
@@ -333,7 +356,7 @@ function showPrepareError(error) {
 // Chrome --------------------------------------------------------------------
 
 function renderChrome() {
-  const signedIn = Boolean(state.session && state.account);
+  const signedIn = Boolean(sessions[state.role] && state.account);
   $('#who-name').hidden = !signedIn;
   $('#tabs').hidden = !signedIn;
   if (signedIn) {
@@ -370,17 +393,19 @@ async function route() {
     await switchRole('CUSTOMER'); // a store does not pay itself: buyers are customers
     return;
   }
-  if (!state.session || !state.account) {
+  const role = state.role;
+  if (!sessions[role] || !state.account) {
     showPanel('preparando');
     $('#preparing-text').textContent = state.role === 'ADMIN'
       ? 'Entrando a la billetera de la tienda…'
       : 'Preparando tu billetera de prueba…';
     try {
-      await ensureWallet();
+      await ensureWallet(role);
     } catch (error) {
-      showPrepareError(error);
+      if (role === state.role) showPrepareError(error);
       return;
     }
+    if (role !== state.role) return; // the visitor switched roles meanwhile: that route takes over
   }
   if (payment) {
     showPanel('pagar');
@@ -526,7 +551,28 @@ function cardBrand(digits) {
   return null;
 }
 
-const cardLength = (brand) => (brand === 'American Express' ? 15 : 16);
+/** Lengths each network issues; unknown networks get the API's range. The API accepts up to 19 digits. */
+const CARD_LENGTHS = {
+  Visa: [13, 16, 19],
+  Mastercard: [16],
+  'American Express': [15],
+  Naranja: [16],
+  Cabal: [16],
+  Maestro: [12, 13, 14, 15, 16, 17, 18, 19],
+};
+const MAX_CARD_DIGITS = 19;
+const cardLengths = (brand) => CARD_LENGTHS[brand] ?? [12, 13, 14, 15, 16, 17, 18, 19];
+
+/** Why a number cannot be submitted, or '' if it can: a length the network issues, and the Luhn check. */
+function cardProblem(digits) {
+  const brand = cardBrand(digits);
+  const lengths = cardLengths(brand);
+  if (!lengths.includes(digits.length)) {
+    const list = lengths.length > 3 ? `entre ${lengths[0]} y ${lengths[lengths.length - 1]}` : lengths.join(', ').replace(/, (\d+)$/, ' o $1');
+    return `${brand ? `Una tarjeta ${brand}` : 'Una tarjeta'} tiene ${list} dígitos; este número tiene ${digits.length}.`;
+  }
+  return luhnValid(digits) ? '' : 'El número no es válido: revisá los dígitos.';
+}
 
 /** Groups like the card itself: 4-4-4-4, or 4-6-5 for American Express. */
 function formatCardNumber(digits) {
@@ -538,6 +584,7 @@ function formatCardNumber(digits) {
     parts.push(digits.slice(i, i + size));
     i += size;
   }
+  if (i < digits.length) parts.push(digits.slice(i)); // never drop digits, even past the usual length
   return parts.join(' ');
 }
 
@@ -556,7 +603,7 @@ function luhnValid(digits) {
 
 /** A number that passes the Luhn check, for trying the wallet out with one of the demo banks. */
 function testCardNumber(bin) {
-  const length = cardLength(cardBrand(bin));
+  const length = cardLengths(cardBrand(bin)).includes(16) ? 16 : cardLengths(cardBrand(bin))[0];
   let digits = bin + randomDigits(length - bin.length - 1);
   for (let check = 0; check < 10; check += 1) {
     if (luhnValid(digits + check)) return digits + check;
@@ -573,14 +620,11 @@ function describeCard(digits) {
 }
 
 function onCardInput(input) {
-  const digits = input.value.replace(/\D/g, '').slice(0, 19);
-  const brand = cardBrand(digits);
-  const max = brand ? cardLength(brand) : 19;
-  const clipped = digits.slice(0, max);
-  input.value = formatCardNumber(clipped);
-  $('#card-detected').textContent = describeCard(clipped);
-  const complete = clipped.length === max || (!brand && clipped.length >= 12);
-  input.setCustomValidity(complete && !luhnValid(clipped) ? 'El número no es válido: revisá los dígitos.' : '');
+  // Only the API's own limit cuts digits; a wrong length is reported, not silently fixed.
+  const digits = input.value.replace(/\D/g, '').slice(0, MAX_CARD_DIGITS);
+  input.value = formatCardNumber(digits);
+  $('#card-detected').textContent = describeCard(digits);
+  input.setCustomValidity(cardProblem(digits));
 }
 
 async function loadCards() {
@@ -866,7 +910,8 @@ function bind() {
 function start() {
   bind();
   state.role = store.get(ROLE_KEY) === 'ADMIN' ? 'ADMIN' : 'CUSTOMER';
-  state.session = store.get(sessionKey());
+  sessions.CUSTOMER = store.get(sessionKey('CUSTOMER'));
+  sessions.ADMIN = store.get(sessionKey('ADMIN'));
   renderRole();
   route();
 }

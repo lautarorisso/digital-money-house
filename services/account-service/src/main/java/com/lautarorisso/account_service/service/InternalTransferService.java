@@ -1,5 +1,6 @@
 package com.lautarorisso.account_service.service;
 
+import com.lautarorisso.account_service.config.DmhProperties;
 import com.lautarorisso.account_service.dto.InternalTransferRequest;
 import com.lautarorisso.account_service.dto.TransferRecipientResponse;
 import com.lautarorisso.account_service.entity.AccountEntity;
@@ -23,6 +24,7 @@ public class InternalTransferService {
   private static final BigDecimal MAX_BALANCE = new BigDecimal("9999999999.99");
   private final AccountRepository accounts;
   private final TransactionRepository transactions;
+  private final DmhProperties dmhProperties;
 
   @Transactional
   public void transfer(Long sourceId, String subject, InternalTransferRequest request) {
@@ -47,6 +49,10 @@ public class InternalTransferService {
     AccountEntity source = sourceId < destinationId ? first : second;
     AccountEntity target = sourceId < destinationId ? second : first;
     checkOwner(subject, source.getOwnerSub());
+    // Money leaves a merchant's settlement account only as refunds, so its balance always backs them.
+    if (dmhProperties.isMerchantAlias(source.getAlias())) {
+      throw new ValidationException("Merchant accounts only send money as refunds");
+    }
     if (!destination.equals(target.getCvu()) && !destination.equals(target.getAlias())) {
       throw new ValidationException("Invalid destination");
     }

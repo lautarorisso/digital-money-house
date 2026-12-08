@@ -30,6 +30,11 @@ public record DmhProperties(String checkoutUrl, List<Merchant> merchants) {
     return merchants.stream().filter(m -> m.clientId() != null && m.clientId().equals(clientId)).findFirst();
   }
 
+  /** Settlement accounts are bound to merchants by alias, so those aliases must never move. */
+  public boolean isMerchantAlias(String alias) {
+    return alias != null && merchants.stream().anyMatch(m -> alias.equals(m.accountAlias()));
+  }
+
   public Optional<Merchant> byCode(String code) {
     return merchants.stream().filter(m -> m.code().equals(code)).findFirst();
   }

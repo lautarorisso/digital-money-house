@@ -97,7 +97,7 @@ class AccountControllerDepositTest {
     when(repository.saveAndFlush(any())).thenReturn(existing);
     when(cvu.generate()).thenReturn("1234567890123456789012");
     when(alias.generate()).thenReturn("casa.rio.sol");
-    var service = new AccountService(repository, cvu, alias, manager);
+    var service = new AccountService(repository, cvu, alias, manager, new com.lautarorisso.account_service.config.DmhProperties(null, null));
     when(accounts.createAccount(any(), any(), any())).thenAnswer(invocation -> service.createAccount(
         invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
 

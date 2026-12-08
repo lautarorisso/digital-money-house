@@ -29,9 +29,14 @@ class AccountServiceTest {
   @Mock PlatformTransactionManager transactionManager;
   private AccountService accountService;
 
+  private static final com.lautarorisso.account_service.config.DmhProperties MERCHANTS =
+      new com.lautarorisso.account_service.config.DmhProperties(null, java.util.List.of(
+          new com.lautarorisso.account_service.config.DmhProperties.Merchant(
+              "mostrador", "Mostrador", "mostrador", "mostrador.tienda.online", null, null)));
+
   @BeforeEach
   void setUp() {
-    accountService = new AccountService(accountRepository, cvuGenerator, aliasGenerator, transactionManager);
+    accountService = new AccountService(accountRepository, cvuGenerator, aliasGenerator, transactionManager, MERCHANTS);
   }
 
   @Test
@@ -143,5 +148,19 @@ class AccountServiceTest {
     assertSame(failure, assertThrows(DataIntegrityViolationException.class,
         () -> accountService.createAccount("dmh-backend", 42L, "subject-123")));
     verify(transactionManager).rollback(null);
+  }
+
+  @Test
+  void theStoresSettlementAliasNeverMovesAndCannotBeTaken() {
+    AccountEntity store = new AccountEntity(1L, "0000003100000000000001", "mostrador.tienda.online", "store-sub");
+    when(accountRepository.findById(9L)).thenReturn(Optional.of(store));
+    assertThrows(ValidationException.class, () -> accountService.updateAlias(9L, "store-sub", "otro.alias.x"));
+    assertEquals("mostrador.tienda.online", store.getAlias());
+
+    AccountEntity other = new AccountEntity(2L, "0000003100000000000002", "farol.trigo.ancla", "user-sub");
+    when(accountRepository.findById(4L)).thenReturn(Optional.of(other));
+    assertThrows(ValidationException.class,
+        () -> accountService.updateAlias(4L, "user-sub", "mostrador.tienda.online"));
+    verify(accountRepository, never()).saveAndFlush(any());
   }
 }
