@@ -1,5 +1,6 @@
 package com.lautarorisso.account_service.service;
 
+import com.lautarorisso.account_service.config.DmhProperties;
 import com.lautarorisso.account_service.dto.AccountResponse;
 import com.lautarorisso.account_service.dto.AccountDetailResponse;
 import com.lautarorisso.account_service.entity.AccountEntity;
@@ -27,6 +28,7 @@ public class AccountService {
   private final CvuGenerator cvuGenerator;
   private final AliasGenerator aliasGenerator;
   private final PlatformTransactionManager transactionManager;
+  private final DmhProperties dmhProperties;
 
   public AccountResponse createAccount(String azp, Long userId, String ownerSub) {
     if (!INTERNAL_CLIENT_ID.equals(azp)) {
@@ -88,6 +90,13 @@ public class AccountService {
         .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
     if (!subject.equals(account.getOwnerSub())) {
       throw new ForbiddenException("You do not have access to this account");
+    }
+    // A merchant's settlement account is found by its alias: changing it would send sales and refunds elsewhere.
+    if (dmhProperties.isMerchantAlias(account.getAlias())) {
+      throw new ValidationException("A merchant account's alias cannot change");
+    }
+    if (dmhProperties.isMerchantAlias(alias)) {
+      throw new ValidationException("Alias is already registered");
     }
     account.updateAlias(alias);
     try {

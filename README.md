@@ -87,10 +87,13 @@ Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el real
 
 La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin dependencias), servida por nginx en [http://localhost:4321](http://localhost:4321). nginx también reenvía `/users-service/**` y `/accounts-service/**` al gateway, así que el navegador habla con un solo origen y no hace falta CORS.
 
+- **Cliente o Admin:** arriba a la derecha se elige con qué billetera entrar, y cada una guarda su sesión. *Admin* es Mostrador, la tienda: entra a la cuenta donde se acreditan las ventas (`POST /users-service/auth/demo-admin`, sin credenciales; la primera vez crea su identidad en Keycloak y le cambia la contraseña en cada ingreso). En "Ventas" ve lo cobrado. *Cliente* es la billetera de prueba de cada visitante.
 - **Sin login:** cada visitante recibe al entrar una billetera de prueba propia. El frontend registra un usuario `@demo.dmh`, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio, y guarda la sesión en el navegador. Registro y login siguen disponibles en la API (Swagger y Postman).
 - **Reinicio cada 6 horas** (`DEMO_MODE=true`): `users-service` borra las billeteras de prueba con sus tarjetas, movimientos, compras e identidad en Keycloak. Los movimientos de otras cuentas que apuntaban a ellas (como las ventas de la tienda) quedan, sin el vínculo, para que los saldos sigan cerrando. Al volver, el visitante recibe una billetera nueva.
 - **Inicio:** saldo, alias y CVU para copiar, últimos movimientos con el saldo que dejó cada uno, y compras recientes.
 - **Actividad, ingresar dinero, transferir, tarjetas, compras y perfil**, cada uno con su sección.
+- **Tarjetas:** al escribir el número se agrupa de a 4 (4-6-5 en American Express), se valida con Luhn y se detecta la marca con las reglas reales de prefijos. El banco sale de una tabla de BINs **de prueba** (por ejemplo 450799 Banco Galicia, 530107 Banco Macro), no de una base real: alcanza para la demo, y un sistema real usaría una base de BINs comercial.
+- **Tope de ingreso:** hasta $ 999.999,99 por ingreso desde tarjeta, validado en la API y en la interfaz.
 - **Pagar en Mostrador (`#pagar/{id}`):** la tienda manda al comprador acá. Ve los productos, el total y cuánto le queda; paga o rechaza, y vuelve a la tienda. Si no le alcanza, puede ingresar dinero y volver al mismo pago.
 
 La sesión se renueva sola con `POST /users-service/auth/refresh` antes de que venza el access token.

@@ -92,6 +92,13 @@ public class PaymentController {
     return paymentService.purchases(jwt.getSubject(), id);
   }
 
+  @Operation(summary = "Ventas cobradas en una cuenta de comercio",
+      description = "Para el dueño de la cuenta de un comercio (en la demo, el admin de Mostrador). Vacío para otras cuentas")
+  @GetMapping("/accounts/{id}/sales")
+  public List<PaymentResponse> sales(@AuthenticationPrincipal Jwt jwt, @PathVariable("id") Long id) {
+    return paymentService.salesOfAccount(jwt.getSubject(), id);
+  }
+
   private static String clientId(Jwt jwt) {
     return jwt.getClaimAsString("azp");
   }

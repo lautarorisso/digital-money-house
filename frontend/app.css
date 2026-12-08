@@ -488,7 +488,8 @@ input[type='radio'] {
 
 .balance-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 0.5rem;
 }
 
@@ -612,7 +613,7 @@ input[type='radio'] {
 
 .cards li:not(.empty) {
   display: grid;
-  gap: 1.75rem;
+  gap: 0.6rem;
   padding: 1rem 1.1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -729,13 +730,52 @@ input[type='radio'] {
   color: var(--ink-soft);
 }
 
-.demo-tag {
-  flex: none;
-  font-size: var(--t-xs);
-  font-weight: 600;
-  padding: 0.2rem 0.55rem;
+.role-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
   border: 1px solid var(--line);
   border-radius: 999px;
+  background: var(--surface);
+}
+
+.role-label {
+  padding: 0 0.4rem 0 0.5rem;
+  font-size: var(--t-xs);
+  color: var(--ink-soft);
+}
+
+.seg {
+  border: 0;
+  background: none;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.seg[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.cards .issuer {
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.test-card {
+  justify-self: start;
+  margin-top: -0.5rem;
+}
+
+.choice > label small {
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
 }
 
 /* Paying a store ------------------------------------------------------------ */
@@ -902,7 +942,8 @@ input[type='radio'] {
     font-size: var(--t-md);
   }
 
-  #who-name {
+  #who-name,
+  .role-label {
     display: none;
   }
 
