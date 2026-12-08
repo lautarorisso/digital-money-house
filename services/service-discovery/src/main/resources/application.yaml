@@ -13,3 +13,7 @@ eureka:
   client:
     register-with-eureka: false
     fetch-registry: false
+  server:
+    # Serve registrations as soon as they arrive (local stack: a few services, no need for the 30 s cache).
+    use-read-only-response-cache: false
+    response-cache-update-interval-ms: 5000

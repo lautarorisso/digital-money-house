@@ -5,6 +5,9 @@ import java.time.LocalDateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -32,10 +35,29 @@ public class GlobalExceptionHandler {
   }
 
   @ExceptionHandler(ResponseStatusException.class)
-  public ApiError handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
+  public ResponseEntity<ApiError> handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
     int status = ex.getStatusCode().value();
-    return new ApiError(LocalDateTime.now(), status,
-        ex.getReason() != null ? ex.getReason() : "Error", ex.getMessage(), request.getRequestURI());
+    return ResponseEntity.status(status).body(new ApiError(LocalDateTime.now(), status,
+        ex.getReason() != null ? ex.getReason() : "Error", ex.getMessage(), request.getRequestURI()));
+  }
+
+  /**
+   * The route's service is not registered yet (it is starting, or restarting) or its last known address stopped
+   * answering. That is temporary, so callers get 503 and can retry, not a 500.
+   */
+  @ExceptionHandler({HttpStatusCodeException.class, ResourceAccessException.class})
+  public ResponseEntity<ApiError> handleUnavailableService(Exception ex, HttpServletRequest request) {
+    if (ex instanceof HttpStatusCodeException statusError && statusError.getStatusCode().value() != 503) {
+      return handleUnexpectedEntity(ex, request);
+    }
+    log.warn("Service unavailable for {}: {}", request.getRequestURI(), ex.getMessage());
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiError(LocalDateTime.now(),
+        HttpStatus.SERVICE_UNAVAILABLE.value(), "Service Unavailable",
+        "The service is starting, try again in a few seconds", request.getRequestURI()));
+  }
+
+  private ResponseEntity<ApiError> handleUnexpectedEntity(Exception ex, HttpServletRequest request) {
+    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(handleUnexpected(ex, request));
   }
 
   @ExceptionHandler(Exception.class)
