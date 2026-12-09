@@ -1,0 +1,14 @@
+# Production profile, on when SPRING_PROFILES_ACTIVE=prod (docker-compose.prod.yml turns it on).
+# Addresses and secrets still come from environment variables, as in every environment; this file only holds what
+# should behave differently on a public server.
+
+spring:
+  main:
+    banner-mode: off
+
+# One JSON object per line (Elastic Common Schema): docker logs can be filtered by level or field, and shipped to any
+# log service without parsing free text.
+logging:
+  structured:
+    format:
+      console: ecs

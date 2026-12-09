@@ -14,6 +14,10 @@ Internet ──HTTPS──> Cloudflare ──túnel──> servidor de Oracle
 
 El servidor no abre ningún puerto a internet, salvo SSH. Cada `cloudflared` sale hacia Cloudflare y por ahí entran las visitas. MySQL, Postgres, Keycloak y Eureka quedan en redes internas de Docker.
 
+**Si Oracle no tiene capacidad** (pasa seguido con las máquinas Ampere gratuitas), sirve cualquier VPS con Ubuntu, 4 núcleos y 8 GB de RAM, como Hetzner CX33 o Contabo Cloud VPS S, por unos US$ 8 a 10 por mes. Salteá el paso 1, creá el servidor en ese proveedor con tu clave SSH y seguí desde el paso 2: lo demás es igual, porque nada depende de Oracle. Con 4 GB los dos proyectos entran justos.
+
+Los dos proyectos arrancan con el perfil `prod` de Spring: logs en JSON, sin SQL en los logs y pools de conexiones chicos. Para leerlos como texto mientras probás (con `sudo apt install jq`): `docker compose logs -f --no-log-prefix account-service | jq -rR 'fromjson? | ."@timestamp" + " " + ."log.level" + " " + .message'`.
+
 ## Lo que necesitás
 
 - Una cuenta de Oracle Cloud. Pide tarjeta para verificar identidad, pero el plan Always Free no cobra.

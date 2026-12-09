@@ -55,12 +55,16 @@ services:
     ports: !reset []
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx192m -XX:+UseSerialGC"
+      # application-prod.yaml: JSON logs, no SQL logging, smaller connection pools.
+      SPRING_PROFILES_ACTIVE: prod
 
   api-gateway:
     <<: *java
     ports: !reset []
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx320m -XX:+UseSerialGC"
+      # application-prod.yaml: JSON logs, no SQL logging, smaller connection pools.
+      SPRING_PROFILES_ACTIVE: prod
     networks: [default, apps-shared]
 
   users-service:
@@ -68,16 +72,26 @@ services:
     ports: !reset []
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m -XX:+UseSerialGC"
+      # application-prod.yaml: JSON logs, no SQL logging, smaller connection pools.
+      SPRING_PROFILES_ACTIVE: prod
 
   account-service:
     <<: *java
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m -XX:+UseSerialGC"
+      # application-prod.yaml: JSON logs, no SQL logging, smaller connection pools.
+      SPRING_PROFILES_ACTIVE: prod
+      # The local defaults point at localhost or leave the store without webhooks: require them here.
+      DMH_CHECKOUT_URL: "${DMH_CHECKOUT_URL:?DMH_CHECKOUT_URL is required, see deploy/README.md}"
+      MOSTRADOR_WEBHOOK_URL: "${MOSTRADOR_WEBHOOK_URL:?MOSTRADOR_WEBHOOK_URL is required, see deploy/README.md}"
+      MOSTRADOR_WEBHOOK_SECRET: "${MOSTRADOR_WEBHOOK_SECRET:?MOSTRADOR_WEBHOOK_SECRET is required, see deploy/README.md}"
     # Calls the store's webhook through the shared network.
     networks: [default, apps-shared]
 
   frontend:
     ports: !reset []
+    environment:
+      MOSTRADOR_URL: "${MOSTRADOR_URL:?MOSTRADOR_URL is required, see deploy/README.md}"
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

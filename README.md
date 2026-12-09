@@ -2,6 +2,12 @@
 
 Backend de una billetera digital desarrollado con arquitectura de microservicios. Permite registrar usuarios, gestionar su perfil y cuenta, consultar saldos y movimientos, asociar tarjetas, ingresar dinero y realizar transferencias internas mediante CVU o alias.
 
+Incluye una interfaz web propia y funciona como medio de pago de la [Tienda](https://github.com/lautarorisso/eCommerce-api), otro proyecto mío: el comprador confirma el pago desde su billetera y la compra aparece en sus movimientos.
+
+| Pagar una compra de la Tienda | Inicio | Actividad |
+|---|---|---|
+| ![Pantalla de pago de un pedido de la Tienda, con el saldo que queda](docs/img/pago.png) | ![Inicio con saldo, alias, CVU, últimos movimientos y compras](docs/img/inicio.png) | ![Actividad con filtros por tipo y período](docs/img/actividad.png) |
+
 ## Tecnologías utilizadas
 
 - Java 21 y Spring Boot 3.5.
@@ -88,7 +94,7 @@ Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el real
 La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin dependencias), servida por nginx en [http://localhost:4321](http://localhost:4321). nginx también reenvía `/users-service/**` y `/accounts-service/**` al gateway, así que el navegador habla con un solo origen y no hace falta CORS.
 
 - **Cliente o Admin:** arriba a la derecha se elige con qué billetera entrar, y cada una guarda su sesión. *Admin* es la Tienda: entra a la cuenta donde se acreditan las ventas (`POST /users-service/auth/demo-admin`, sin credenciales; la primera vez crea su identidad en Keycloak y le cambia la contraseña en cada ingreso). En "Ventas" ve lo cobrado. *Cliente* es la billetera de prueba de cada visitante.
-- **Ir a la Tienda:** al lado del selector hay un enlace que abre la tienda en otra pestaña. Su dirección sale de `MOSTRADOR_URL` (por defecto `http://localhost:8090`: el gateway de la billetera ocupa el 8080, así que la tienda corre en el 8090). El contenedor escribe `config.js` al arrancar, sin reconstruir la imagen.
+- **Ir a la Tienda:** al lado del selector hay un enlace a la tienda, en la misma pestaña. Cada proyecto recuerda dónde estaba el usuario, así que al volver retoma esa pantalla. Su dirección sale de `MOSTRADOR_URL` (por defecto `http://localhost:8090`: el gateway de la billetera ocupa el 8080, así que la tienda corre en el 8090). El contenedor escribe `config.js` al arrancar, sin reconstruir la imagen.
 - **Sin login:** cada visitante recibe al entrar una billetera de prueba propia. El frontend registra un usuario `@demo.dmh`, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio, y guarda la sesión en el navegador. Registro y login siguen disponibles en la API (Swagger y Postman).
 - **Reinicio cada 6 horas** (`DEMO_MODE=true`): `users-service` borra las billeteras de prueba con sus tarjetas, movimientos, compras e identidad en Keycloak. Los movimientos de otras cuentas que apuntaban a ellas (como las ventas de la tienda) quedan, sin el vínculo, para que los saldos sigan cerrando. Al volver, el visitante recibe una billetera nueva.
 - **Inicio:** saldo, alias y CVU para copiar, últimos movimientos con el saldo que dejó cada uno, y compras recientes.
@@ -101,7 +107,11 @@ La sesión se renueva sola con `POST /users-service/auth/refresh` antes de que v
 
 ## Producción
 
-Los dos proyectos (la billetera y la Tienda) corren en un solo servidor gratuito de Oracle Cloud, publicados con Cloudflare Tunnel y sin puertos abiertos a internet. `docker-compose.prod.yml` pone Keycloak en modo producción (con su base en MySQL), saca los puertos publicados, limita los pedidos por IP en nginx y suma el contenedor `cloudflared`. La guía paso a paso está en [deploy/README.md](deploy/README.md).
+El proyecto está listo para un servidor, aunque no está desplegado. `docker-compose.prod.yml` pone Keycloak en modo producción (con su base en MySQL), saca los puertos publicados, limita los pedidos por IP en nginx, acota la memoria de cada JVM, rota los logs y suma un Cloudflare Tunnel, así que el servidor no abre puertos a internet.
+
+También activa el perfil `prod` de Spring en los cuatro servicios (`application-prod.yaml`). Ese perfil solo cambia comportamiento: logs en JSON (formato ECS), nunca registra SQL y usa pools de conexiones chicos. Las direcciones y secretos siguen saliendo de variables de entorno, como en local, y el compose de producción no arranca si falta alguno de los que tienen un valor por defecto para desarrollo.
+
+La guía paso a paso, para la billetera y la Tienda en el mismo servidor, está en [deploy/README.md](deploy/README.md).
 
 ## Puertos y servicios
 
