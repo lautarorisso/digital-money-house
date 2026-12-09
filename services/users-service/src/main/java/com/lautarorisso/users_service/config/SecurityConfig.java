@@ -1,10 +1,8 @@
 package com.lautarorisso.users_service.config;
 
+import com.lautarorisso.common.web.ApiErrorWriter;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lautarorisso.users_service.exception.ApiError;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -14,7 +12,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.GrantedAuthority;
@@ -52,22 +49,15 @@ public class SecurityConfig {
         .oauth2ResourceServer(oauth2 -> oauth2
             .bearerTokenResolver(bearerTokenResolver())
             .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
-            .authenticationEntryPoint((request, response, authException) -> writeApiError(
+            .authenticationEntryPoint((request, response, authException) -> ApiErrorWriter.write(
                 response, objectMapper, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized",
                 "Authentication required: missing or invalid token", request.getRequestURI())))
-        .exceptionHandling(ex -> ex.accessDeniedHandler((request, response, accessDeniedException) -> writeApiError(
+        .exceptionHandling(ex -> ex.accessDeniedHandler((request, response, accessDeniedException) -> ApiErrorWriter.write(
             response, objectMapper, HttpServletResponse.SC_FORBIDDEN, "Forbidden",
             "Access denied: insufficient permissions", request.getRequestURI())));
     return http.build();
   }
 
-  private void writeApiError(HttpServletResponse response, ObjectMapper objectMapper,
-      int status, String error, String message, String path) throws IOException {
-    ApiError apiError = new ApiError(LocalDateTime.now(), status, error, message, path);
-    response.setStatus(status);
-    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-    objectMapper.writeValue(response.getOutputStream(), apiError);
-  }
 
   @Bean
   BearerTokenResolver bearerTokenResolver() {
