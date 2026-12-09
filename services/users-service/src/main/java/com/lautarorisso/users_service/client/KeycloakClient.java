@@ -50,17 +50,12 @@ public class KeycloakClient {
     form.add("client_id", backendClientId);
     form.add("client_secret", backendClientSecret);
     form.add("grant_type", "client_credentials");
-    JsonNode response;
     try {
-      response = postToken(form);
+      return accessToken(postToken(form));
     } catch (HttpClientErrorException e) {
       throw new ServiceUnavailableException(
           "Identity provider rejected the service account credentials (" + e.getStatusCode().value() + ")", e);
     }
-    if (response.get("access_token") == null) {
-      throw new IllegalStateException("Keycloak token response did not contain an access token");
-    }
-    return response.get("access_token").asText();
   }
 
   public String createUser(String token, String username, String email, String firstName, String lastName,
@@ -69,7 +64,7 @@ public class KeycloakClient {
         List.of(new KeycloakUserRequest.Credential("password", password, false)));
     try {
       ResponseEntity<Void> response = restClient.post()
-          .uri(baseUrl + "/admin/realms/" + realm + "/users")
+          .uri(adminUrl("/users"))
           .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
           .contentType(MediaType.APPLICATION_JSON)
           .body(payload)
@@ -102,7 +97,7 @@ public class KeycloakClient {
     }
     try {
       restClient.put()
-          .uri(baseUrl + "/admin/realms/" + realm + "/users/" + userId)
+          .uri(adminUrl("/users/" + userId))
           .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
           .contentType(MediaType.APPLICATION_JSON)
           .body(payload)
@@ -112,10 +107,7 @@ public class KeycloakClient {
       throw new ValidationException("Email is already registered in the identity provider");
     } catch (HttpClientErrorException.BadRequest e) {
       throw new ValidationException("Identity provider rejected the user update as invalid");
-    } catch (HttpClientErrorException e) {
-      throw new ServiceUnavailableException(
-          "Identity provider failed during user update (" + e.getStatusCode().value() + ")", e);
-    } catch (HttpServerErrorException e) {
+    } catch (HttpClientErrorException | HttpServerErrorException e) {
       throw new ServiceUnavailableException(
           "Identity provider failed during user update (" + e.getStatusCode().value() + ")", e);
     } catch (ResourceAccessException e) {
@@ -147,7 +139,7 @@ public class KeycloakClient {
   public java.util.Optional<String> findUserIdByEmail(String token, String email) {
     try {
       JsonNode users = restClient.get()
-          .uri(baseUrl + "/admin/realms/" + realm + "/users?exact=true&email={email}", email)
+          .uri(adminUrl("/users?exact=true&email={email}"), email)
           .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
           .retrieve()
           .body(JsonNode.class);
@@ -163,7 +155,7 @@ public class KeycloakClient {
   public void deleteUser(String token, String userId) {
     try {
       restClient.delete()
-          .uri(baseUrl + "/admin/realms/" + realm + "/users/" + userId)
+          .uri(adminUrl("/users/" + userId))
           .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
           .retrieve()
           .toBodilessEntity();
@@ -178,23 +170,7 @@ public class KeycloakClient {
     form.add("grant_type", "password");
     form.add("username", email);
     form.add("password", password);
-    JsonNode response;
-    try {
-      response = postToken(form);
-    } catch (HttpClientErrorException.BadRequest e) {
-      throw new ValidationException("Invalid credentials");
-    } catch (HttpClientErrorException e) {
-      throw new ServiceUnavailableException(
-          "Identity provider failed during login (" + e.getStatusCode().value() + ")", e);
-    }
-    if (response.get("access_token") == null) {
-      throw new IllegalStateException("Keycloak token response did not contain an access token");
-    }
-    return new LoginResponse(
-        response.get("access_token").asText(),
-        response.path("refresh_token").asText(null),
-        response.path("token_type").asText("bearer"),
-        response.path("expires_in").asInt(300));
+    return userTokens(form, "Invalid credentials", "login");
   }
 
   /** Trades a refresh token for new tokens, so a signed-in client stays signed in past the access token's life. */
@@ -203,23 +179,41 @@ public class KeycloakClient {
     form.add("client_id", frontendClientId);
     form.add("grant_type", "refresh_token");
     form.add("refresh_token", refreshToken);
+    return userTokens(form, "Invalid or expired refresh token", "refresh");
+  }
+
+  /** A token request for a person (login or refresh): a 400 means bad input, other 4xx an identity provider fault. */
+  private LoginResponse userTokens(MultiValueMap<String, String> form, String badRequestMessage, String step) {
     JsonNode response;
     try {
       response = postToken(form);
     } catch (HttpClientErrorException.BadRequest e) {
-      throw new ValidationException("Invalid or expired refresh token");
+      throw new ValidationException(badRequestMessage);
     } catch (HttpClientErrorException e) {
       throw new ServiceUnavailableException(
-          "Identity provider failed during refresh (" + e.getStatusCode().value() + ")", e);
-    }
-    if (response.get("access_token") == null) {
-      throw new IllegalStateException("Keycloak token response did not contain an access token");
+          "Identity provider failed during " + step + " (" + e.getStatusCode().value() + ")", e);
     }
     return new LoginResponse(
-        response.get("access_token").asText(),
+        accessToken(response),
         response.path("refresh_token").asText(null),
         response.path("token_type").asText("bearer"),
         response.path("expires_in").asInt(300));
+  }
+
+  private static String accessToken(JsonNode response) {
+    JsonNode token = response == null ? null : response.get("access_token");
+    if (token == null) {
+      throw new IllegalStateException("Keycloak token response did not contain an access token");
+    }
+    return token.asText();
+  }
+
+  private String adminUrl(String path) {
+    return baseUrl + "/admin/realms/" + realm + path;
+  }
+
+  private String openIdUrl(String endpoint) {
+    return baseUrl + "/realms/" + realm + "/protocol/openid-connect/" + endpoint;
   }
 
   public void logout(String refreshToken) {
@@ -231,7 +225,7 @@ public class KeycloakClient {
     form.add("refresh_token", refreshToken);
     try {
       restClient.post()
-          .uri(baseUrl + "/realms/" + realm + "/protocol/openid-connect/logout")
+          .uri(openIdUrl("logout"))
           .contentType(MediaType.APPLICATION_FORM_URLENCODED)
           .body(form)
           .retrieve()
@@ -249,7 +243,7 @@ public class KeycloakClient {
   private JsonNode postToken(MultiValueMap<String, String> form) {
     try {
       return restClient.post()
-          .uri(baseUrl + "/realms/" + realm + "/protocol/openid-connect/token")
+          .uri(openIdUrl("token"))
           .contentType(MediaType.APPLICATION_FORM_URLENCODED)
           .body(form)
           .retrieve()

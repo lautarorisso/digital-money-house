@@ -1,5 +1,6 @@
 package com.lautarorisso.api_gateway;
 
+import com.lautarorisso.common.web.ApiError;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import org.slf4j.Logger;

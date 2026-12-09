@@ -1,99 +1,43 @@
 package com.lautarorisso.users_service.exception;
 
+import com.lautarorisso.common.web.ApiError;
+import com.lautarorisso.common.web.BaseExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.LocalDateTime;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.FieldError;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+/** Users-service errors; bad input, unknown routes and unexpected failures come from {@link BaseExceptionHandler}. */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends BaseExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  @ResponseStatus(HttpStatus.BAD_REQUEST)
-  public ApiError handleValidationErrors(MethodArgumentNotValidException ex, HttpServletRequest request) {
-    String message = ex.getBindingResult().getFieldErrors().stream()
-        .map(FieldError::getDefaultMessage)
-        .collect(Collectors.joining("; "));
-    return new ApiError(LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(),
-        "Bad Request", message, request.getRequestURI());
-  }
 
   @ExceptionHandler(ValidationException.class)
   @ResponseStatus(HttpStatus.BAD_REQUEST)
   public ApiError handleValidationException(ValidationException ex, HttpServletRequest request) {
-    return new ApiError(LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(),
-        "Bad Request", ex.getMessage(), request.getRequestURI());
-  }
-
-  @ExceptionHandler(HttpMessageNotReadableException.class)
-  @ResponseStatus(HttpStatus.BAD_REQUEST)
-  public ApiError handleUnreadableBody(HttpMessageNotReadableException ex, HttpServletRequest request) {
-    return new ApiError(LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(),
-        "Bad Request", "Malformed JSON request body", request.getRequestURI());
-  }
-
-  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  @ResponseStatus(HttpStatus.BAD_REQUEST)
-  public ApiError handlePathVariableTypeMismatch(MethodArgumentTypeMismatchException ex,
-      HttpServletRequest request) {
-    return new ApiError(LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(),
-        "Bad Request", "Invalid path parameter", request.getRequestURI());
+    return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
   }
 
   @ExceptionHandler(ForbiddenException.class)
   @ResponseStatus(HttpStatus.FORBIDDEN)
   public ApiError handleForbidden(ForbiddenException ex, HttpServletRequest request) {
-    return new ApiError(LocalDateTime.now(), HttpStatus.FORBIDDEN.value(),
-        "Forbidden", ex.getMessage(), request.getRequestURI());
+    return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
   }
 
   @ExceptionHandler(ResourceNotFoundException.class)
   @ResponseStatus(HttpStatus.NOT_FOUND)
   public ApiError handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
-    return new ApiError(LocalDateTime.now(), HttpStatus.NOT_FOUND.value(),
-        "Not Found", ex.getMessage(), request.getRequestURI());
-  }
-
-  @ExceptionHandler(NoResourceFoundException.class)
-  @ResponseStatus(HttpStatus.NOT_FOUND)
-  public ApiError handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
-    return new ApiError(LocalDateTime.now(), HttpStatus.NOT_FOUND.value(),
-        "Not Found", "Resource not found", request.getRequestURI());
-  }
-
-  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-  @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
-  public ApiError handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
-    return new ApiError(LocalDateTime.now(), HttpStatus.METHOD_NOT_ALLOWED.value(),
-        "Method Not Allowed", "HTTP method not supported for this endpoint", request.getRequestURI());
+    return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
   }
 
   @ExceptionHandler(ServiceUnavailableException.class)
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   public ApiError handleServiceUnavailable(ServiceUnavailableException ex, HttpServletRequest request) {
     log.error("Downstream service unavailable on request {}", request.getRequestURI(), ex);
-    return new ApiError(LocalDateTime.now(), HttpStatus.SERVICE_UNAVAILABLE.value(),
-        "Service Unavailable", ex.getMessage(), request.getRequestURI());
-  }
-
-  @ExceptionHandler(Exception.class)
-  @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-  public ApiError handleUnexpected(Exception ex, HttpServletRequest request) {
-    log.error("Unexpected error on request {}", request.getRequestURI(), ex);
-    return new ApiError(LocalDateTime.now(), HttpStatus.INTERNAL_SERVER_ERROR.value(),
-        "Internal Server Error", "An unexpected error occurred", request.getRequestURI());
+    return error(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
   }
 }

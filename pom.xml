@@ -9,6 +9,7 @@
 	<packaging>pom</packaging>
 
 	<modules>
+		<module>libs/web-common</module>
 		<module>services/account-service</module>
 		<module>services/api-gateway</module>
 		<module>services/service-discovery</module>

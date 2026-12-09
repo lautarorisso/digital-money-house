@@ -422,13 +422,13 @@ postman collection run docs/postman/Digital-Money-House.postman_collection.json 
 Sprint 2:
 
 ```bash
-./mvnw -pl services/api-gateway -Dtest=Sprint2SmokeIT -Ddmh.baseUrl=http://localhost:8080 test
+./mvnw -pl services/api-gateway -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest=Sprint2SmokeIT -Ddmh.baseUrl=http://localhost:8080 test
 ```
 
 Sprint 3:
 
 ```bash
-./mvnw -pl services/api-gateway -Dtest=Sprint3ActivityIT -Ddmh.baseUrl=http://localhost:8080 test
+./mvnw -pl services/api-gateway -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest=Sprint3ActivityIT -Ddmh.baseUrl=http://localhost:8080 test
 ```
 
 Sprint 4 (Postman):

@@ -1,7 +1,7 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY . .
-RUN mvn -B -ntp -DskipTests -pl services/api-gateway package
+RUN mvn -B -ntp -DskipTests -pl services/api-gateway -am package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
