@@ -102,6 +102,7 @@ const ERRORS_BY_STATUS = {
   403: 'No tenés permiso para hacer esto.',
   404: 'No encontramos lo que buscabas.',
   409: 'No se pudo: el estado cambió. Actualizá y probá de nuevo.',
+  429: 'Hiciste muchos pedidos seguidos. Esperá un minuto y probá de nuevo.',
   410: 'No tenés saldo suficiente.',
   503: 'El servicio no está disponible. Probá en un momento.',
 };

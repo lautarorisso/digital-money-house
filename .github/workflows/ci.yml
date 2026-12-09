@@ -29,3 +29,11 @@ jobs:
         run: node --check frontend/app.js && node --check frontend/config.js
       - name: Build the image
         run: docker build -t dmh-frontend frontend
+      - name: Check the nginx config (rate limits, real IP)
+        run: docker run --rm --add-host api-gateway:127.0.0.1 dmh-frontend nginx -t
+      - name: Validate the production compose file
+        run: |
+          cp .env.production.example ci.env
+          sed -i 's/=$/=ci/' ci.env
+          docker network create apps-shared
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file ci.env config -q
