@@ -99,6 +99,10 @@ La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin d
 
 La sesión se renueva sola con `POST /users-service/auth/refresh` antes de que venza el access token.
 
+## Producción
+
+Los dos proyectos (la billetera y la Tienda) corren en un solo servidor gratuito de Oracle Cloud, publicados con Cloudflare Tunnel y sin puertos abiertos a internet. `docker-compose.prod.yml` pone Keycloak en modo producción (con su base en MySQL), saca los puertos publicados, limita los pedidos por IP en nginx y suma el contenedor `cloudflared`. La guía paso a paso está en [deploy/README.md](deploy/README.md).
+
 ## Puertos y servicios
 
 | Servicio                   | Puerto en Docker | Puerto publicado en el host |

@@ -1,0 +1,104 @@
+# Production overrides for one server (for example an Oracle Cloud Always Free VM) behind a Cloudflare Tunnel.
+#
+#   docker network create apps-shared          # once per server, shared with the store
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Nothing listens on the server's public interface: cloudflared opens an outbound tunnel and Cloudflare serves the
+# wallet over HTTPS. The store reaches the gateway and Keycloak through the apps-shared network, and Keycloak is never
+# published (its admin console is only reachable with an SSH tunnel, see deploy/README.md).
+
+x-java: &java
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  mysql:
+    ports: !reset []
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # Creates Keycloak's database on the first start (an empty volume).
+      - ./docker/mysql:/docker-entrypoint-initdb.d:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  keycloak:
+    # Production mode: optimized caches, no dev defaults. Plain HTTP is fine here because Keycloak only talks to the
+    # services on the Docker networks; browsers never reach it (the wallet logs in through users-service).
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: mysql
+      KC_DB_URL: jdbc:mysql://mysql:3306/keycloak
+      KC_DB_USERNAME: ${MYSQL_USER}
+      KC_DB_PASSWORD: ${MYSQL_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      # Tokens always carry this issuer, whoever asks for them (users-service or the store).
+      KC_HOSTNAME: http://keycloak:8081
+      KC_HOSTNAME_STRICT: "true"
+      KC_HOSTNAME_PORT: !reset null
+      JAVA_OPTS_KC_HEAP: "-XX:MaxHeapFreeRatio=30 -Xms256m -Xmx768m"
+    ports: !reset []
+    volumes: !reset
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [default, apps-shared]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  service-discovery:
+    <<: *java
+    ports: !reset []
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx192m -XX:+UseSerialGC"
+
+  api-gateway:
+    <<: *java
+    ports: !reset []
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx320m -XX:+UseSerialGC"
+    networks: [default, apps-shared]
+
+  users-service:
+    <<: *java
+    ports: !reset []
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx384m -XX:+UseSerialGC"
+
+  account-service:
+    <<: *java
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx384m -XX:+UseSerialGC"
+    # Calls the store's webhook through the shared network.
+    networks: [default, apps-shared]
+
+  frontend:
+    ports: !reset []
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Publishes the wallet: in Cloudflare, route the wallet's hostname to http://frontend:80.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required, see deploy/README.md}
+    depends_on:
+      - frontend
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  # Keycloak keeps its data in MySQL now.
+  keycloak-data: !reset null
+
+networks:
+  apps-shared:
+    external: true
