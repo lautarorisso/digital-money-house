@@ -21,6 +21,9 @@ docker compose up -d --build
 
 `.env.example` trae valores de desarrollo que funcionan tal cual, así que no hace falta editar nada. Son públicos: en un servidor se usan otros (ver [Producción](#producción)).
 
+- MySQL, Eureka y `users-service` solo escuchan en `localhost`. El gateway (`8080`) y Keycloak (`8081`) escuchan en toda la red de tu máquina, porque la Tienda los alcanza desde sus contenedores. Si trabajás en una red compartida, cambiá `KEYCLOAK_ADMIN_PASSWORD` y `KEYCLOAK_BACKEND_CLIENT_SECRET` antes del primer arranque.
+- MySQL toma usuario y contraseña solo al crear su volumen. Si ya tenías el stack levantado con otros valores, dejá en `.env` las credenciales de MySQL que usabas, o borrá el volumen (`docker compose down -v`, que borra los datos).
+
 El primer arranque tarda unos minutos: Keycloak importa el realm desde `docker/keycloak/realm-export.json` y los servicios se registran en Eureka. Con `docker compose ps` ves el estado de cada contenedor. Después:
 
 | Qué | Dónde |
@@ -37,6 +40,7 @@ Al abrir la billetera, cada visitante recibe una cuenta de prueba con saldo, sin
 Para probar una compra pagada con la billetera, levantá también la [Tienda](https://github.com/lautarorisso/eCommerce-api) al lado. Los `.env.example` de los dos proyectos ya tienen los mismos secretos y la Tienda usa el puerto 8090, así que tampoco hay que editar nada:
 
 ```bash
+cd ..
 git clone https://github.com/lautarorisso/eCommerce-api
 cd eCommerce-api
 cp .env.example .env
@@ -45,7 +49,16 @@ docker compose up -d --build
 
 Abrí http://localhost:8090, agregá productos al carrito y pagá con "Billetera Digital Money House": la Tienda te lleva a la billetera para confirmar y te trae de vuelta con el pedido pagado. Con el enlace "Ir a la Tienda" / "Mi billetera" pasás de un proyecto al otro.
 
-Si ya tenías la billetera levantada con otros secretos, Keycloak no vuelve a importar el realm: recrealo con `docker compose down` y `docker volume rm digital-money-house_keycloak-data`.
+Si ya tenías la billetera levantada con otros secretos, Keycloak no vuelve a importar el realm. Para recrearlo, desde la carpeta de la billetera:
+
+```bash
+cd ../digital-money-house
+docker compose down
+docker volume rm digital-money-house_keycloak-data
+docker compose up -d
+```
+
+Esto borra los usuarios registrados en Keycloak, pero no sus datos en MySQL: esos usuarios ya no pueden entrar ni volver a registrarse con el mismo email. Sirve para datos de prueba (las billeteras demo se recrean solas); si querés conservar usuarios, cambiá los secretos del cliente `mostrador` en la consola de Keycloak en lugar de recrearlo.
 
 ## Tecnologías utilizadas
 
