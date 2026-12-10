@@ -2,6 +2,64 @@
 
 Backend de una billetera digital desarrollado con arquitectura de microservicios. Permite registrar usuarios, gestionar su perfil y cuenta, consultar saldos y movimientos, asociar tarjetas, ingresar dinero y realizar transferencias internas mediante CVU o alias.
 
+Incluye una interfaz web propia y funciona como medio de pago de la [Tienda](https://github.com/lautarorisso/eCommerce-api), otro proyecto mío: el comprador confirma el pago desde su billetera y la compra aparece en sus movimientos.
+
+| Pagar una compra de la Tienda | Inicio | Actividad |
+|---|---|---|
+| ![Pantalla de pago de un pedido de la Tienda, con el saldo que queda](docs/img/pago.png) | ![Inicio con saldo, alias, CVU, últimos movimientos y compras](docs/img/inicio.png) | ![Actividad con filtros por tipo y período](docs/img/actividad.png) |
+
+## Inicio rápido
+
+Requiere Docker con Docker Compose, y los puertos `3306`, `4321`, `8080`, `8081`, `8083` y `8761` libres.
+
+```bash
+git clone https://github.com/lautarorisso/digital-money-house
+cd digital-money-house
+cp .env.example .env
+docker compose up -d --build
+```
+
+`.env.example` trae valores de desarrollo que funcionan tal cual, así que no hace falta editar nada. Son públicos: en un servidor se usan otros (ver [Producción](#producción)).
+
+- MySQL, Eureka y `users-service` solo escuchan en `localhost`. El gateway (`8080`) y Keycloak (`8081`) escuchan en toda la red de tu máquina, porque la Tienda los alcanza desde sus contenedores. Si trabajás en una red compartida, cambiá `KEYCLOAK_ADMIN_PASSWORD` y `KEYCLOAK_BACKEND_CLIENT_SECRET` antes del primer arranque.
+- MySQL toma usuario y contraseña solo al crear su volumen. Si ya tenías el stack levantado con otros valores, dejá en `.env` las credenciales de MySQL que usabas, o borrá el volumen (`docker compose down -v`, que borra los datos).
+
+El primer arranque tarda unos minutos: Keycloak importa el realm desde `docker/keycloak/realm-export.json` y los servicios se registran en Eureka. Con `docker compose ps` ves el estado de cada contenedor. Después:
+
+| Qué | Dónde |
+| --- | --- |
+| Billetera (interfaz web) | http://localhost:4321 |
+| Swagger de usuarios | http://localhost:8080/users-service/swagger-ui/index.html |
+| Swagger de cuentas | http://localhost:8080/accounts-service/swagger-ui/index.html |
+| Eureka | http://localhost:8761 |
+
+Al abrir la billetera, cada visitante recibe una cuenta de prueba con saldo, sin registrarse.
+
+### Con la Tienda
+
+Para probar una compra pagada con la billetera, levantá también la [Tienda](https://github.com/lautarorisso/eCommerce-api) al lado. Los `.env.example` de los dos proyectos ya tienen los mismos secretos y la Tienda usa el puerto 8090, así que tampoco hay que editar nada:
+
+```bash
+cd ..
+git clone https://github.com/lautarorisso/eCommerce-api
+cd eCommerce-api
+cp .env.example .env
+docker compose up -d --build
+```
+
+Abrí http://localhost:8090, agregá productos al carrito y pagá con "Billetera Digital Money House": la Tienda te lleva a la billetera para confirmar y te trae de vuelta con el pedido pagado. Con el enlace "Ir a la Tienda" / "Mi billetera" pasás de un proyecto al otro.
+
+Si ya tenías la billetera levantada con otros secretos, Keycloak no vuelve a importar el realm. Para recrearlo, desde la carpeta de la billetera:
+
+```bash
+cd ../digital-money-house
+docker compose down
+docker volume rm digital-money-house_keycloak-data
+docker compose up -d
+```
+
+Esto borra los usuarios registrados en Keycloak, pero no sus datos en MySQL: esos usuarios ya no pueden entrar ni volver a registrarse con el mismo email. Sirve para datos de prueba (las billeteras demo se recrean solas); si querés conservar usuarios, cambiá los secretos del cliente `mostrador` en la consola de Keycloak en lugar de recrearlo.
+
 ## Tecnologías utilizadas
 
 - Java 21 y Spring Boot 3.5.
@@ -41,54 +99,12 @@ flowchart TD
 
 Keycloak administra las identidades y emite los tokens. Las transferencias forman parte de `account-service`; no hay un microservicio de transacciones separado.
 
-## Inicio rápido
-
-### Requisitos
-
-- Docker
-- Docker Compose
-- Git
-- Puertos libres: `3306`, `4321`, `8080`, `8081`, `8083` y `8761`
-
-1. Clonar el repositorio.
-
-   ```bash
-   git clone https://github.com/lautarorisso/digital-money-house
-   cd digital-money-house
-   ```
-
-2. **Configurar el entorno.** Copiar `.env.example` a `.env` y reemplazar los valores antes de levantar el stack:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   | Variable                                 | Qué es                                                                   | De dónde la sacás                                                          |
-   | ---------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-   | `KEYCLOAK_ADMIN_PASSWORD`                | Contraseña para entrar a la consola de admin de Keycloak                 | La elegís vos                                                              |
-   | `KEYCLOAK_BACKEND_CLIENT_SECRET`         | Secreto compartido entre Keycloak y el backend (debe ser igual en ambos) | Se genera con `openssl rand -hex 32` en la terminal y se pega el resultado |
-   | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Contraseñas de la base de datos MySQL                                    | Las elegís vos                                                             |
-
-3. Levantar todo el stack:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-4. **Verificar que arrancó:**
-
-   ```bash
-   docker compose ps
-   ```
-
-Compose levanta MySQL, Keycloak y los cuatro servicios. Keycloak importa el realm desde `docker/keycloak/realm-export.json`; no hace falta crearlo manualmente. Esperar a que los servicios aparezcan en Eureka (`http://localhost:8761`) antes de enviar solicitudes.
-
 ## Frontend
 
 La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin dependencias), servida por nginx en [http://localhost:4321](http://localhost:4321). nginx también reenvía `/users-service/**` y `/accounts-service/**` al gateway, así que el navegador habla con un solo origen y no hace falta CORS.
 
 - **Cliente o Admin:** arriba a la derecha se elige con qué billetera entrar, y cada una guarda su sesión. *Admin* es la Tienda: entra a la cuenta donde se acreditan las ventas (`POST /users-service/auth/demo-admin`, sin credenciales; la primera vez crea su identidad en Keycloak y le cambia la contraseña en cada ingreso). En "Ventas" ve lo cobrado. *Cliente* es la billetera de prueba de cada visitante.
-- **Ir a la Tienda:** al lado del selector hay un enlace que abre la tienda en otra pestaña. Su dirección sale de `MOSTRADOR_URL` (por defecto `http://localhost:8090`: el gateway de la billetera ocupa el 8080, así que la tienda corre en el 8090). El contenedor escribe `config.js` al arrancar, sin reconstruir la imagen.
+- **Ir a la Tienda:** al lado del selector hay un enlace a la tienda, en la misma pestaña. Cada proyecto recuerda dónde estaba el usuario, así que al volver retoma esa pantalla. Su dirección sale de `MOSTRADOR_URL` (por defecto `http://localhost:8090`: el gateway de la billetera ocupa el 8080, así que la tienda corre en el 8090). El contenedor escribe `config.js` al arrancar, sin reconstruir la imagen.
 - **Sin login:** cada visitante recibe al entrar una billetera de prueba propia. El frontend registra un usuario `@demo.dmh`, le agrega una tarjeta e ingresa $ 250.000 de saldo ficticio, y guarda la sesión en el navegador. Registro y login siguen disponibles en la API (Swagger y Postman).
 - **Reinicio cada 6 horas** (`DEMO_MODE=true`): `users-service` borra las billeteras de prueba con sus tarjetas, movimientos, compras e identidad en Keycloak. Los movimientos de otras cuentas que apuntaban a ellas (como las ventas de la tienda) quedan, sin el vínculo, para que los saldos sigan cerrando. Al volver, el visitante recibe una billetera nueva.
 - **Inicio:** saldo, alias y CVU para copiar, últimos movimientos con el saldo que dejó cada uno, y compras recientes.
@@ -98,10 +114,6 @@ La billetera tiene su propia interfaz (`frontend/`, HTML, CSS y JavaScript sin d
 - **Pagar en la Tienda (`#pagar/{id}`):** la tienda manda al comprador acá. Ve los productos, el total y cuánto le queda; paga o rechaza, y vuelve a la tienda. Si no le alcanza, puede ingresar dinero y volver al mismo pago.
 
 La sesión se renueva sola con `POST /users-service/auth/refresh` antes de que venza el access token.
-
-## Producción
-
-Los dos proyectos (la billetera y la Tienda) corren en un solo servidor gratuito de Oracle Cloud, publicados con Cloudflare Tunnel y sin puertos abiertos a internet. `docker-compose.prod.yml` pone Keycloak en modo producción (con su base en MySQL), saca los puertos publicados, limita los pedidos por IP en nginx y suma el contenedor `cloudflared`. La guía paso a paso está en [deploy/README.md](deploy/README.md).
 
 ## Puertos y servicios
 
@@ -355,17 +367,15 @@ sequenceDiagram
 - **Webhook:** el cuerpo lleva solo el id del pago. La tienda lo vuelve a leer con sus credenciales, así que un aviso falso o repetido no cambia nada. La firma es `x-signature: ts=<segundos>,v1=<hex>`, con v1 = HMAC-SHA256(secreto, `id:{paymentId};request-id:{x-request-id};ts:{ts};`). Si la tienda no responde 2xx, se reintenta con espera creciente (30 s, 1 min, 2 min... hasta 1 h, 12 intentos).
 - **Vencimiento:** un cobro pendiente vence en la fecha que pide la tienda (por defecto 30 minutos, máximo 48 horas). Pedir dos veces el cobro del mismo pedido, con el mismo importe, devuelve el mismo link.
 
-Variables (en los dos proyectos tienen que coincidir el secreto del cliente y el del webhook):
+Variables (en los dos proyectos tienen que coincidir el secreto del cliente y el del webhook; los `.env.example` ya coinciden):
 
 | Variable                   | Qué es                                                              |
 | -------------------------- | ------------------------------------------------------------------- |
 | `MOSTRADOR_CLIENT_ID`      | Cliente de Keycloak de la tienda (por defecto `mostrador`).         |
-| `MOSTRADOR_CLIENT_SECRET`  | Su secreto. `openssl rand -hex 32`.                                 |
+| `MOSTRADOR_CLIENT_SECRET`  | Su secreto. En un servidor, `openssl rand -hex 32`.                 |
 | `MOSTRADOR_WEBHOOK_URL`    | Adónde avisar. Local: `http://host.docker.internal:8090/api/payments/webhook`. |
-| `MOSTRADOR_WEBHOOK_SECRET` | Secreto de la firma del webhook. `openssl rand -hex 32`.            |
+| `MOSTRADOR_WEBHOOK_SECRET` | Secreto de la firma del webhook. En un servidor, `openssl rand -hex 32`. |
 | `DMH_CHECKOUT_URL`         | Página de la billetera donde se confirma un pago (se le agrega el id). |
-
-Keycloak importa el realm solo la primera vez. Si ya tenías el stack levantado, recreá el volumen de Keycloak (`docker compose down` y `docker volume rm digital-money-house_keycloak-data`) para que aparezca el cliente `mostrador`.
 
 ## Probar los endpoints con Postman
 
@@ -469,6 +479,10 @@ Las pruebas de API de Sprint 2 y 3 y la colección de Postman requieren el stack
 | El logout respondía `200` sin token o con un refresh token inválido.                                       | Se exigió el refresh token y se propagó el rechazo de Keycloak como `400`, en lugar de informar un cierre exitoso.                                                                         |
 | Un fallo al guardar el usuario después de crear su identidad no intentaba compensar Keycloak.              | Se agregó el intento de eliminar la identidad y se informa que la compensación fue intentada, sin garantizar una reversión completa.                                                       |
 | Una respuesta perdida al crear la cuenta podía disparar el borrado del usuario aunque la cuenta existiera. | Se hizo idempotente la creación y se repite la misma solicitud una vez. Si el resultado sigue incierto, se conservan usuario e identidad para reconciliación manual; no se borra a ciegas. |
+
+## Producción
+
+Nadie necesita desplegarlo para probarlo, pero queda listo por si hace falta una demo online. `docker-compose.prod.yml` pone Keycloak en modo producción, no publica puertos (entra por un Cloudflare Tunnel), limita los pedidos por IP en nginx, acota la memoria de cada JVM, rota los logs y activa el perfil `prod` de Spring (`application-prod.yaml`: logs en JSON, sin SQL en los logs, pools chicos). Exige secretos propios en `.env.production`. La guía, para la billetera y la Tienda en un mismo servidor, está en [deploy/README.md](deploy/README.md).
 
 ## Autor
 
