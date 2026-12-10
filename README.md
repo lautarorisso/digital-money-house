@@ -492,3 +492,7 @@ Nadie necesita desplegarlo para probarlo, pero queda listo por si hace falta una
 
 - Los datos persisten en volúmenes Docker: se conservan con `docker compose down` y se borran solo con `docker compose down -v`.
 - Detener el stack: `docker compose down`.
+
+## Licencia
+
+[MIT](LICENSE)
