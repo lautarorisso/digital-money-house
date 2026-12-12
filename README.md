@@ -1,12 +1,12 @@
 # Digital Money House
 
+![Compra en la Tienda pagada con la billetera](docs/demo/tienda-billetera.gif)
+
+Una compra completa: el carrito en la [Tienda](https://github.com/lautarorisso/eCommerce-api), el pago con la billetera, la compra en los movimientos del cliente y la venta del lado del comercio.
+
 Backend de una billetera digital desarrollado con arquitectura de microservicios. Permite registrar usuarios, gestionar su perfil y cuenta, consultar saldos y movimientos, asociar tarjetas, ingresar dinero y realizar transferencias internas mediante CVU o alias.
 
 Incluye una interfaz web propia y funciona como medio de pago de la [Tienda](https://github.com/lautarorisso/eCommerce-api), otro proyecto mío: el comprador confirma el pago desde su billetera y la compra aparece en sus movimientos.
-
-| Pagar una compra de la Tienda | Inicio | Actividad |
-|---|---|---|
-| ![Pantalla de pago de un pedido de la Tienda, con el saldo que queda](docs/img/pago.png) | ![Inicio con saldo, alias, CVU, últimos movimientos y compras](docs/img/inicio.png) | ![Actividad con filtros por tipo y período](docs/img/actividad.png) |
 
 ## Inicio rápido
 
