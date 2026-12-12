@@ -2,7 +2,7 @@
 
 ![Compra en la Tienda pagada con la billetera](docs/demo/tienda-billetera.gif)
 
-Una compra completa: el carrito en la [Tienda](https://github.com/lautarorisso/eCommerce-api), el pago con la billetera, la compra en los movimientos del cliente y la venta del lado del comercio. [Ver en MP4](docs/demo/tienda-billetera.mp4).
+Una compra completa: el carrito en la [Tienda](https://github.com/lautarorisso/eCommerce-api), el pago con la billetera, la compra en los movimientos del cliente y la venta del lado del comercio.
 
 Backend de una billetera digital desarrollado con arquitectura de microservicios. Permite registrar usuarios, gestionar su perfil y cuenta, consultar saldos y movimientos, asociar tarjetas, ingresar dinero y realizar transferencias internas mediante CVU o alias.
 
