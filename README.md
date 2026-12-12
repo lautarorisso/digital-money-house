@@ -4,6 +4,10 @@ Backend de una billetera digital desarrollado con arquitectura de microservicios
 
 Incluye una interfaz web propia y funciona como medio de pago de la [Tienda](https://github.com/lautarorisso/eCommerce-api), otro proyecto mío: el comprador confirma el pago desde su billetera y la compra aparece en sus movimientos.
 
+![Compra en la Tienda pagada con la billetera](docs/demo/tienda-billetera.gif)
+
+Una compra completa: el carrito en la [Tienda](https://github.com/lautarorisso/eCommerce-api), el pago con la billetera, la compra en los movimientos del cliente y la venta del lado del comercio. [Ver en MP4](docs/demo/tienda-billetera.mp4).
+
 | Pagar una compra de la Tienda | Inicio | Actividad |
 |---|---|---|
 | ![Pantalla de pago de un pedido de la Tienda, con el saldo que queda](docs/img/pago.png) | ![Inicio con saldo, alias, CVU, últimos movimientos y compras](docs/img/inicio.png) | ![Actividad con filtros por tipo y período](docs/img/actividad.png) |
